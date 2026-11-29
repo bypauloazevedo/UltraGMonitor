@@ -22,11 +22,9 @@ function contains(rect, point, pad = 0) {
 }
 
 class Overlay {
-  constructor(settings, { onLayout, getPosition = () => settings.get().position, savePosition = position => settings.update({ position }) }) {
+  constructor(settings, { onLayout }) {
     this.settings = settings;
     this.onLayout = onLayout;
-    this.getPosition = getPosition;
-    this.savePosition = savePosition;
     this.placedBounds = null;
     this.moving = false;
     this.win = null;
@@ -147,7 +145,7 @@ class Overlay {
       x = area.x + Math.max(0, Math.min(offset, area.width - width));
       y = area.y + (area.height - height) / 2;
     } else {
-      const pos = this.getPosition() || this.defaultPosition();
+      const pos = this.settings.get().position || this.defaultPosition();
       const area = this.findDisplay(pos.displayId).workArea;
       const surface = this.surface || { x: 0, y: 0, width, height };
       const offsetX = Math.max(0, Math.min(pos.offsetX, area.width - surface.width));
@@ -202,7 +200,7 @@ class Overlay {
       else this.onLayout({ layoutBeforeDock: this.settings.get().layout, layout: 'dock' });
       return;
     }
-    this.savePosition(this.positionFrom(bounds));
+    this.settings.update({ position: this.positionFrom(bounds) });
     if (wasDock) this.onLayout({ layout: this.settings.get().layoutBeforeDock || 'card' });
     else this.place();
   }
@@ -212,8 +210,8 @@ class Overlay {
       const dock = this.settings.get().dock || {};
       this.settings.update({ dock: { ...dock, displayId } });
     } else {
-      const current = this.getPosition() || this.defaultPosition();
-      this.savePosition({ ...current, displayId });
+      const current = this.settings.get().position || this.defaultPosition();
+      this.settings.update({ position: { ...current, displayId } });
     }
     this.place();
     this.sendDock();

@@ -7,7 +7,6 @@ app.disableHardwareAcceleration();
 const output = fs.mkdtempSync(path.join(os.tmpdir(), 'ultragmonitor-previa-'));
 app.setPath('userData', output);
 const settings = require('../src/main/settings');
-const { GamePositions } = require('../src/main/game-positions');
 const sensors = { receivedAt: Date.now(), admin: true, pawnio: true, cpu: { name: 'Intel Core i7-12700F', load: 34, temp: 57 }, gpu: { name: 'NVIDIA GeForce RTX 4060 Ti', load: 40, temp: 42 }, ram: { load: 61, used: 19.5, total: 32 }, disks: [], fps: { enabled: false } };
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function until(test, message) {
@@ -19,15 +18,11 @@ app.whenReady().then(async () => {
     settings.load();
     settings.update({ language: 'pt', theme: 'dark', layout: 'compact', compactLayout: 'tall', typography: { clock: { font: 'outfit' }, metrics: { font: 'orbitron' } } });
     let win;
-    let addResult = { canceled: true };
-    const positions = new GamePositions({ supported: true, getSettings: settings.get, saveSettings: settings.update, onChange: () => win?.webContents.send('state', state()) });
-    const state = () => ({ platform: 'win32', version: '0.6.0', sensor: { running: true }, hotkeyStatus: {}, folders: {}, displays: [], persistence: {}, gamePositions: positions.status(), widgetPosition: positions.position() });
+    const state = () => ({ platform: 'win32', version: require('../package.json').version, sensor: { running: true }, hotkeyStatus: {}, folders: {}, displays: [], persistence: {} });
     for (const [name, handler] of Object.entries({
       'settings:get': () => settings.get(),
-      'settings:set': (_event, patch) => { settings.update(patch); positions.refresh(); win.webContents.send('settings', settings.get()); return settings.get(); },
+      'settings:set': (_event, patch) => { settings.update(patch); win.webContents.send('settings', settings.get()); return settings.get(); },
       'state:get': state,
-      'game-positions:add': () => { if (addResult.ok) positions.add('D:\\Jogos\\Robinot\\client.exe'); return addResult; },
-      'game-positions:remove': (_event, executable) => { positions.remove(executable); return true; },
       'sensors:last': () => sensors, 'weather:last': () => null, 'hotkeys:pause': () => {}, 'hotkeys:resume': () => {},
     })) ipcMain.handle(name, handler);
     win = new BrowserWindow({ width: 1460, height: 1040, show: false, webPreferences: { offscreen: true, backgroundThrottling: false, contextIsolation: true, sandbox: true, preload: path.resolve(__dirname, '../src/preload/preload.js') } });
@@ -57,36 +52,14 @@ app.whenReady().then(async () => {
     }
     await js('document.querySelector("#accent button").click();true;');
     await until(() => settings.get().accent === '#5ee6ff', 'O botão parou de responder');
-    await js('document.getElementById("rememberGamePositions").click();true;');
-    await until(() => settings.get().rememberGamePositions, 'A opção de posição por jogo não ligou');
-    await js('document.getElementById("game-position-add").click();true;');
-    await until(() => js('!document.getElementById("game-position-add").disabled'), 'Cancelar o cadastro deixou o botão travado');
-    assert.equal(await js('document.getElementById("game-position-error").hidden'), true);
-    addResult = { ok: true };
-    await js('document.getElementById("game-position-add").click();true;');
-    await until(() => js('document.querySelectorAll("#game-position-list li").length===1'), 'O jogo adicionado não apareceu');
-    const foreground = { own: false, pid: 30, path: 'D:\\Jogos\\Robinot\\client.exe', visible: true };
-    const now = Date.now();
-    positions.update(foreground, { enabled: false }, { now });
-    positions.update(foreground, { enabled: false }, { now: now + 2000 });
-    positions.savePosition({ displayId: 2, anchorX: 'left', anchorY: 'bottom', offsetX: 120, offsetY: 140 });
-    await until(() => js('document.getElementById("game-position-status").textContent.includes("Posição de client")'), 'O jogo ativo não atualizou o estado da tela');
-    await until(() => js('document.querySelector("#game-position-list small").textContent==="Posição salva"'), 'A lista não mostrou a posição salva');
-    await js('window.originalGameButton=document.querySelector("#game-position-list button");originalGameButton.focus();true;');
-    positions.savePosition({ displayId: 2, anchorX: 'left', anchorY: 'bottom', offsetX: 150, offsetY: 160 });
+    assert.equal(await js('document.querySelectorAll("#game-positions-section, #rememberGamePositions, #game-position-add").length'), 0, 'A posição por jogo não deve aparecer nas configurações');
+    await js('window.hud.setSettings({position:{displayId:2,anchorX:"left",anchorY:"bottom",offsetX:150,offsetY:160}})');
     await wait(100);
-    assert.equal(await js('document.activeElement===originalGameButton'), true, 'Atualizar a posição refez a lista e perdeu o foco do controle');
-    assert.equal(await js('previewFrame.contentDocument===originalPreviewDocument'), true, 'Trocar a posição por jogo recarregou a prévia');
-    assert.equal(await js('previewFrame.contentDocument.querySelector(".mini").classList.contains("grip-b")'), true, 'A posição do jogo alterou a âncora da prévia');
-    await js('originalGameButton.click();true;');
-    await until(() => js('document.querySelectorAll("#game-position-list li").length===0'), 'O jogo não foi removido');
-    assert.equal(positions.active, null);
-    addResult = { ok: false };
-    await js('document.getElementById("game-position-add").click();true;');
-    await until(() => js('!document.getElementById("game-position-error").hidden'), 'A falha no cadastro não foi explicada');
+    assert.equal(await js('previewFrame.contentDocument===originalPreviewDocument'), true, 'Mover o widget recarregou a prévia');
+    assert.equal(await js('previewFrame.contentDocument.querySelector(".mini").classList.contains("grip-b")'), true, 'A posição manual alterou a âncora da prévia');
     await js('document.getElementById("scale").focus();true;');
     fs.writeFileSync(path.join(output, 'previa-estavel.png'), (await win.webContents.capturePage()).toPNG());
-    console.log(JSON.stringify({ resultado: 'Prévia preservada durante escala, colunas, abas e posições por jogo; cadastro, cancelamento, salvamento e remoção funcionando', pasta: output }));
+    console.log(JSON.stringify({ resultado: 'Prévia preservada durante escala, colunas, abas e posição manual; opção de posição por jogo removida', pasta: output }));
     app.exit(0);
   } catch (error) { console.error(error); app.exit(1); }
 });

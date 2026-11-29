@@ -1,12 +1,11 @@
 const path = require('path');
-const { keyOf, LIMIT: GAME_LIMIT } = require('./game-positions');
 const FONTS = new Set(['geist', 'geist-mono', 'outfit', 'space-grotesk', 'orbitron', 'rajdhani', 'oxanium', 'bebas-neue', 'playfair', 'doto', 'press-start', 'sixtyfour', 'audiowide', 'vt323', 'share-tech-mono', 'chakra-petch']);
 const ENUMS = {
   language: ['pt', 'en', 'es', null], theme: ['system', 'light', 'dark'], layout: ['card', 'compact', 'bar', 'dock'],
   cardLayout: ['grid', 'list', 'tall'], compactLayout: ['list', 'tall'], layoutBeforeDock: ['card', 'compact', 'bar'],
   hwNames: ['label', 'name', 'model'], hwNamesStrip: ['label', 'name', 'model'],
 };
-const BOOLEAN = new Set(['updateCheck', 'monitoring', 'captureWinShiftS', 'autoSaveShots', 'hoverFade', 'captureCloseOnCopy', 'recordSystemAudio', 'recordMic', 'fpsEnabled', 'clock24h', 'showSeconds', 'adminSensors', 'locked', 'hidden', 'startWithWindows', 'historyMaximized', 'rememberGamePositions']);
+const BOOLEAN = new Set(['updateCheck', 'monitoring', 'captureWinShiftS', 'autoSaveShots', 'hoverFade', 'captureCloseOnCopy', 'recordSystemAudio', 'recordMic', 'fpsEnabled', 'clock24h', 'showSeconds', 'adminSensors', 'locked', 'hidden', 'startWithWindows', 'historyMaximized']);
 const plain = (value) => value && typeof value === 'object' && !Array.isArray(value) && [Object.prototype, null].includes(Object.getPrototypeOf(value));
 const string = (value, max = 500) => typeof value === 'string' && value.length <= max && !value.includes('\0');
 const color = (value) => typeof value === 'string' && /^#[\da-f]{6}$/i.test(value);
@@ -24,19 +23,7 @@ function sanitize(patch) {
     } else if (key === 'accent' && color(value)) next[key] = value;
     else if (['shotsFolder', 'videosFolder'].includes(key) && (value === null || string(value, 32000) && path.isAbsolute(value))) next[key] = value;
     else if (['diskId', 'updateNotified'].includes(key) && (value === null || string(value))) next[key] = value;
-    else if (key === 'gamePositions' && Array.isArray(value)) {
-      const seen = new Set();
-      next.gamePositions = value.slice(0, GAME_LIMIT).flatMap(profile => {
-        if (!plain(profile) || !string(profile.executable, 2048) || !/\.exe$/i.test(profile.executable)) return [];
-        const id = keyOf(profile.executable);
-        if (seen.has(id)) return [];
-        const position = profile.position === null ? null : sanitize({ position: profile.position }).position;
-        if (position === undefined) return [];
-        seen.add(id);
-        const name = string(profile.name, 100) && profile.name.trim() ? profile.name.trim() : path.win32.basename(profile.executable).replace(/\.exe$/i, '');
-        return [{ executable: profile.executable, name, position }];
-      });
-    } else if (key === 'modules' && plain(value)) {
+    else if (key === 'modules' && plain(value)) {
       next.modules = Object.fromEntries(Object.entries(value).filter(([name, on]) => ['clock', 'date', 'weather', 'fps', 'cpu', 'gpu', 'ram', 'disk'].includes(name) && typeof on === 'boolean'));
     } else if (key === 'hotkeys' && plain(value)) {
       next.hotkeys = Object.fromEntries(Object.entries(value).filter(([name, accelerator]) => ['capture', 'record', 'history', 'lock', 'fps', 'visible'].includes(name) && string(accelerator, 120)));

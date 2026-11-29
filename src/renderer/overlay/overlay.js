@@ -60,7 +60,7 @@ function metricKeys() {
 }
 
 function anchor() {
-  const pos = appState.widgetPosition || settings.position || { anchorX: 'right', anchorY: 'top' };
+  const pos = settings.position || { anchorX: 'right', anchorY: 'top' };
   return { x: pos.anchorX === 'left' ? 'r' : 'l', y: pos.anchorY === 'top' ? 'b' : 't' };
 }
 

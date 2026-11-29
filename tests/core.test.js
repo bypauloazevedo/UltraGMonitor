@@ -355,21 +355,9 @@ test('Vídeo salvo com falha de cópia não promete Ctrl+V', async () => {
   assert.doesNotMatch(messages[0], /Ctrl\+V/);
 });
 
-test('Sensores preservam os executáveis dos jogos ao reconectar, inclusive caminhos com acentos', () => {
-  const { Sensors } = load('src/main/sensors.js', { child_process: { execFileSync() { throw new Error(); } } }, { setInterval: () => 1, clearInterval() {} });
-  const worker = new Sensors({ exe: 'sensor.exe' });
-  const commands = [];
-  const files = ['C:\\Jogos\\Ação\\cliente.exe', 'D:\\Rocket League\\RocketLeague.exe'];
-  worker.send = command => commands.push(command);
-  worker.setGamePositions(true, files);
-  const socket = new EventEmitter();
-  socket.setEncoding = () => {};
-  worker.onConnection(socket);
-  const payloads = commands.filter(command => command.startsWith('positions on '));
-  assert.equal(payloads.length, 2);
-  for (const command of payloads) assert.deepEqual(Buffer.from(command.split(' ')[3], 'base64').toString('utf8').split('\0'), files);
-  worker.setGamePositions(false);
-  assert.equal(commands.at(-1), 'positions off');
+test('Configurações antigas descartam a posição por jogo e preservam a posição manual e o FPS', () => {
+  const position = { displayId: 2, anchorX: 'left', anchorY: 'bottom', offsetX: 80, offsetY: 100 };
+  assert.deepEqual(sanitize({ rememberGamePositions: true, gamePositions: [{ executable: 'C:\\Jogos\\cliente.exe', position }], position, fpsEnabled: true }), { position, fpsEnabled: true });
 });
 
 test('Widget escondido não mantém os temporizadores de posição e mouse', () => {
@@ -613,14 +601,13 @@ test('Quadro atrasado de uma captura anterior não exibe a próxima janela', () 
   assert.equal(capture.shot, null);
 });
 
-test('Posição automática e redimensionamento não sobrescrevem o lugar salvo pelo usuário', () => {
+test('Redimensionamento e ajustes do Windows não sobrescrevem o lugar salvo pelo usuário', () => {
   const display = { id: 2, bounds: { x: -1920, y: 0, width: 1920, height: 1080 }, workArea: { x: -1920, y: 0, width: 1920, height: 1040 } };
   const screen = { getAllDisplays: () => [display], getPrimaryDisplay: () => display, getDisplayMatching: () => display, getDisplayNearestPoint: () => display, getCursorScreenPoint: () => ({ x: -500, y: 500 }) };
   const { Overlay } = load('src/main/overlay.js', { electron: { screen } });
-  const values = { layout: 'compact', position: { displayId: 2, anchorX: 'right', anchorY: 'top', offsetX: 32, offsetY: 32 } };
-  let selected = { displayId: 2, anchorX: 'left', anchorY: 'bottom', offsetX: 80, offsetY: 100 };
+  const values = { layout: 'compact', position: { displayId: 2, anchorX: 'left', anchorY: 'bottom', offsetX: 80, offsetY: 100 } };
   const saves = [];
-  const overlay = new Overlay({ get: () => values }, { getPosition: () => selected, savePosition: position => { saves.push(position); selected = position; } });
+  const overlay = new Overlay({ get: () => values, update: patch => { saves.push(patch.position); Object.assign(values, patch); } }, {});
   let bounds;
   overlay.win = { isDestroyed: () => false, getBounds: () => bounds, setBounds: next => { bounds = next; } };
   overlay.size = { width: 180, height: 220 };
@@ -633,9 +620,8 @@ test('Posição automática e redimensionamento não sobrescrevem o lugar salvo 
   bounds = { ...bounds, x: -1720, y: 500 };
   overlay.onMoved();
   assert.equal(saves.length, 1);
-  assert.deepEqual(selected, { displayId: 2, anchorX: 'left', anchorY: 'bottom', offsetX: 200, offsetY: 280 });
-  assert.equal(values.position.offsetX, 32);
-  selected = { ...selected, displayId: 999, offsetX: 5000, offsetY: 5000 };
+  assert.deepEqual(values.position, { displayId: 2, anchorX: 'left', anchorY: 'bottom', offsetX: 200, offsetY: 280 });
+  values.position = { ...values.position, displayId: 999, offsetX: 5000, offsetY: 5000 };
   overlay.place();
   assert.deepEqual(bounds, { x: -190, y: 0, width: 190, height: 260 });
   overlay.onMoved();

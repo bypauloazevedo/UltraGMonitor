@@ -26,7 +26,7 @@ function updatePreview() {
   previewFrame.contentWindow.postMessage({
     type: 'preview:update', visible: activeTab === 'aparencia',
     settings: { ...settings, locked: true, hidden: false, position: null },
-    sensors, state: { ...appState, widgetPosition: null }, weather: previewWeather,
+    sensors, state: appState, weather: previewWeather,
   }, '*');
 }
 
@@ -232,7 +232,7 @@ function renderModules() {
 }
 
 function renderSwitches() {
-  for (const id of ['clock24h', 'showSeconds', 'fpsEnabled', 'adminSensors', 'startWithWindows', 'hoverFade', 'recordSystemAudio', 'recordMic', 'captureWinShiftS', 'rememberGamePositions']) {
+  for (const id of ['clock24h', 'showSeconds', 'fpsEnabled', 'adminSensors', 'startWithWindows', 'hoverFade', 'recordSystemAudio', 'recordMic', 'captureWinShiftS']) {
     $(id).checked = !!settings[id];
   }
   for (const id of ['captureCloseOnCopy', 'updateCheck', 'monitoring', 'autoSaveShots']) {
@@ -324,7 +324,7 @@ function renderDisks() {
 function renderDisplays() {
   const select = $('display');
   const list = (appState && appState.displays) || [];
-  const holder = settings.layout === 'dock' ? settings.dock : appState?.widgetPosition || settings.position;
+  const holder = settings.layout === 'dock' ? settings.dock : settings.position;
   const current = holder ? holder.displayId : list[0] && list[0].id;
   select.innerHTML = '';
   for (const d of list) {
@@ -334,54 +334,6 @@ function renderDisplays() {
     opt.selected = d.id === current;
     select.appendChild(opt);
   }
-}
-
-function renderGamePositions() {
-  const status = appState?.gamePositions;
-  const active = status?.active;
-  const enabled = !!settings.rememberGamePositions;
-  const message = !enabled ? 'Desligado. Mova o widget livremente; a troca automática está em pausa.'
-    : settings.layout === 'dock' ? 'Em pausa no Dock. O widget continua encaixado na barra de tarefas.'
-    : settings.monitoring === false ? 'Ligue o monitoramento para reconhecer os jogos abertos.'
-    : !status?.available ? 'Aguardando a conexão dos sensores para reconhecer os jogos abertos.'
-    : !status.profiles.length ? 'Adicione o executável (.exe) dos jogos que podem mudar a posição do widget.'
-    : active ? active.saved ? 'Posição de {name}. Arraste o widget para atualizar o lugar salvo.' : '{name} aberto. Arraste o widget para guardar a posição deste jogo.'
-    : 'Posição do desktop. Só os jogos cadastrados usam outro lugar.';
-  $('game-position-status').textContent = t(message, { name: active?.name || '' });
-  const list = $('game-position-list');
-  const profiles = status?.profiles || [];
-  const signature = JSON.stringify([i18n.lang(), profiles]);
-  if (list.dataset.signature === signature) return;
-  list.dataset.signature = signature;
-  list.replaceChildren();
-  for (const profile of profiles) {
-    const item = document.createElement('li');
-    const details = document.createElement('span');
-    const name = document.createElement('strong');
-    name.textContent = profile.name;
-    const hint = document.createElement('small');
-    hint.textContent = t(profile.saved ? 'Posição salva' : 'Entre no jogo e arraste o widget para salvar');
-    details.append(name, hint);
-    details.title = profile.executable;
-    const remove = document.createElement('button');
-    remove.className = 'btn ghost';
-    remove.textContent = t('Remover');
-    remove.setAttribute('aria-label', t('Remover {name}', { name: profile.name }));
-    remove.addEventListener('click', async () => {
-      remove.disabled = true;
-      try { await window.hud.removeGamePosition(profile.executable); }
-      catch { showGamePositionError('Não deu para remover o jogo. Tente de novo.'); }
-      finally { remove.disabled = false; }
-    });
-    item.append(details, remove);
-    list.append(item);
-  }
-}
-
-function showGamePositionError(message) {
-  $('game-position-error').textContent = message ? t(message) : '';
-  $('game-position-error').hidden = !message;
-  scheduleLayout();
 }
 
 function statusItem(level, title, detail) {
@@ -631,7 +583,6 @@ function renderAll() {
   renderCity();
   renderDisks();
   renderDisplays();
-  renderGamePositions();
   renderStatus();
   renderVersion();
   renderFolders();
@@ -733,7 +684,7 @@ function layoutColumns() {
     if (visible.some(section => !current.includes(section.parentElement))) {
       visible.forEach((section, i) => placeSection(current[i % count], section));
     }
-    const key = JSON.stringify([count, Math.round(inner), allFonts, settings.layout, settings.cardLayout, settings.compactLayout, !!previewFrame?.classList.contains('is-ready'), appState?.gamePositions?.profiles?.length || 0, visible.length, i18n.lang()]);
+    const key = JSON.stringify([count, Math.round(inner), allFonts, settings.layout, settings.cardLayout, settings.compactLayout, !!previewFrame?.classList.contains('is-ready'), visible.length, i18n.lang()]);
     if (appearanceLayout.key !== key) {
       const groups = current.map(() => []);
       groups[0].push($('preview-section'));
@@ -868,19 +819,9 @@ function bind() {
     fitPreviewsWhenLoaded();
     scheduleLayout();
   });
-  for (const id of ['clock24h', 'showSeconds', 'adminSensors', 'startWithWindows', 'hoverFade', 'captureCloseOnCopy', 'recordSystemAudio', 'recordMic', 'updateCheck', 'monitoring', 'autoSaveShots', 'captureWinShiftS', 'rememberGamePositions']) {
+  for (const id of ['clock24h', 'showSeconds', 'adminSensors', 'startWithWindows', 'hoverFade', 'captureCloseOnCopy', 'recordSystemAudio', 'recordMic', 'updateCheck', 'monitoring', 'autoSaveShots', 'captureWinShiftS']) {
     $(id).addEventListener('change', (e) => save({ [id]: e.target.checked }));
   }
-  $('game-position-add').addEventListener('click', async (e) => {
-    const button = e.currentTarget;
-    button.disabled = true;
-    showGamePositionError('');
-    try {
-      const result = await window.hud.addGamePosition();
-      if (!result?.ok && !result?.canceled) showGamePositionError('Não deu para adicionar. Escolha um arquivo .exe e confira o limite de 100 jogos.');
-    } catch { showGamePositionError('Não deu para abrir a escolha do jogo. Tente de novo.'); }
-    finally { button.disabled = false; }
-  });
   $('history-open').addEventListener('click', () => window.hud.openHistory());
   for (const row of document.querySelectorAll('.folder')) {
     const kind = row.dataset.kind;
@@ -951,7 +892,6 @@ async function init() {
     renderVersion();
     renderFolders();
     renderDisplays();
-    renderGamePositions();
     renderHotkeys();
     scheduleLayout();
     updatePreview();

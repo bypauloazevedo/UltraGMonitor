@@ -87,7 +87,6 @@ namespace HudSensor
                             .Prop("pawnio", pawnIo);
                         hardware.Write(json);
                         fps.Write(json);
-                        GameForeground.Write(json);
                         var fullscreen = Native.ForegroundFullscreen(out var cx, out var cy);
                         json.BeginObject("fullscreen").Prop("active", fullscreen).Prop("x", cx, 0).Prop("y", cy, 0).EndObject();
                         json.EndObject();
@@ -153,10 +152,6 @@ namespace HudSensor
                                 break;
                             case "monitor":
                                 _monitor = parts.Length > 1 && parts[1] == "on";
-                                break;
-                            case "positions":
-                                var owner = parts.Length > 2 && int.TryParse(parts[2], out var ownerId) ? ownerId : 0;
-                                GameForeground.Configure(parts.Length > 1 && parts[1] == "on", owner, parts.Length > 3 ? parts[3] : "");
                                 break;
                             case "quit":
                                 _running = false;
