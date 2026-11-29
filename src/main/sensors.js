@@ -29,8 +29,6 @@ class Sensors extends EventEmitter {
     this.fps = false;
     this.hook = false;
     this.monitoring = true;
-    this.gamePositions = false;
-    this.gameExecutables = [];
     this.stopping = false;
     this.crashes = 0;
     this.restartTimer = null;
@@ -147,10 +145,7 @@ class Sensors extends EventEmitter {
     this.watchdog = setInterval(() => {
       if ((this.keyboardOnly ? this.hook : this.monitoring) && Date.now() - this.lastReading > 8000) socket.destroy();
     }, 2000);
-    if (!this.keyboardOnly) {
-      this.send(`monitor ${this.monitoring ? 'on' : 'off'}`);
-      this.setGamePositions(this.gamePositions);
-    }
+    if (!this.keyboardOnly) this.send(`monitor ${this.monitoring ? 'on' : 'off'}`);
     this.send(`hook ${this.hook ? 'on' : 'off'}`);
     socket.setEncoding('utf8');
     let buffer = '';
@@ -249,13 +244,6 @@ class Sensors extends EventEmitter {
     this.hook = on;
     this.lastReading = Date.now();
     this.send(`hook ${on ? 'on' : 'off'}`);
-  }
-
-  setGamePositions(on, executables = this.gameExecutables) {
-    this.gamePositions = on === true;
-    this.gameExecutables = executables;
-    const encoded = Buffer.from(executables.join('\0'), 'utf8').toString('base64');
-    if (!this.keyboardOnly) this.send(this.gamePositions ? `positions on ${process.pid} ${encoded}` : 'positions off');
   }
 
   setMonitoring(on) {

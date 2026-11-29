@@ -300,7 +300,7 @@ No Windows sai o instalador `.exe`; no Linux, o `.AppImage` e o `.deb`. Tudo vai
 
 As mudanças de cada versão ficam no [changelog](CHANGELOG.md). Atualize a versão do app e essa lista antes de criar a tag.
 
-Ao criar uma tag `v*` (por exemplo, `v0.7.0`), o GitHub Actions testa e gera os instaladores do Windows e do Linux. A publicação só acontece quando os dois terminam, usando as notas da versão no changelog.
+Ao criar uma tag `v*` (por exemplo, `v0.7.1`), o GitHub Actions testa e gera os instaladores do Windows e do Linux. A publicação só acontece quando os dois terminam, usando as notas da versão no changelog.
 
 ## Contribuindo
 

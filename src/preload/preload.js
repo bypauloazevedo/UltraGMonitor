@@ -12,8 +12,6 @@ contextBridge.exposeInMainWorld('hud', {
   getSettings: () => ipcRenderer.invoke('settings:get'),
   setSettings: (patch) => ipcRenderer.invoke('settings:set', patch),
   getState: () => ipcRenderer.invoke('state:get'),
-  addGamePosition: () => ipcRenderer.invoke('game-positions:add'),
-  removeGamePosition: (executable) => ipcRenderer.invoke('game-positions:remove', executable),
   lastSensors: () => ipcRenderer.invoke('sensors:last'),
   lastWeather: () => ipcRenderer.invoke('weather:last'),
   searchCity: (query) => ipcRenderer.invoke('weather:search', query),
