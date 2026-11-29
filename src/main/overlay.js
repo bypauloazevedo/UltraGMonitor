@@ -22,11 +22,16 @@ function contains(rect, point, pad = 0) {
 }
 
 class Overlay {
-  constructor(settings, { onLayout }) {
+  constructor(settings, { onLayout, getPosition = () => settings.get().position, savePosition = position => settings.update({ position }) }) {
     this.settings = settings;
     this.onLayout = onLayout;
+    this.getPosition = getPosition;
+    this.savePosition = savePosition;
+    this.placedBounds = null;
+    this.moving = false;
     this.win = null;
     this.size = { width: 320, height: 200 };
+    this.surface = null;
     this.timers = [];
     this.placing = false;
     this.autoHidden = false;
@@ -74,7 +79,8 @@ class Overlay {
       this.applyLock();
       this.refreshVisibility();
     });
-    win.on('moved', () => this.onMoved());
+    win.on('will-move', () => { this.moving = true; });
+    win.on('moved', () => this.onMoveComplete());
     win.on('show', () => this.setActivity(true));
     win.on('hide', () => this.setActivity(false));
     win.on('closed', () => {
@@ -141,19 +147,24 @@ class Overlay {
       x = area.x + Math.max(0, Math.min(offset, area.width - width));
       y = area.y + (area.height - height) / 2;
     } else {
-      const pos = this.settings.get().position || this.defaultPosition();
+      const pos = this.getPosition() || this.defaultPosition();
       const area = this.findDisplay(pos.displayId).workArea;
-      const offsetX = Math.max(0, Math.min(pos.offsetX, area.width - width));
-      const offsetY = Math.max(0, Math.min(pos.offsetY, area.height - height));
-      x = pos.anchorX === 'left' ? area.x + offsetX : area.x + area.width - offsetX - width;
-      y = pos.anchorY === 'top' ? area.y + offsetY : area.y + area.height - offsetY - height;
+      const surface = this.surface || { x: 0, y: 0, width, height };
+      const offsetX = Math.max(0, Math.min(pos.offsetX, area.width - surface.width));
+      const offsetY = Math.max(0, Math.min(pos.offsetY, area.height - surface.height));
+      x = (pos.anchorX === 'left' ? area.x + offsetX : area.x + area.width - offsetX - surface.width) - surface.x;
+      y = (pos.anchorY === 'top' ? area.y + offsetY : area.y + area.height - offsetY - surface.height) - surface.y;
+      x = Math.max(area.x, Math.min(x, area.x + Math.max(0, area.width - width)));
+      y = Math.max(area.y, Math.min(y, area.y + Math.max(0, area.height - height)));
     }
     this.placing = true;
-    this.win.setBounds({ x: Math.round(x), y: Math.round(y), width, height });
+    this.placedBounds = { x: Math.round(x), y: Math.round(y), width, height };
+    this.win.setBounds(this.placedBounds);
     this.placing = false;
   }
 
   positionFrom(bounds) {
+    if (!this.isDock() && this.surface) bounds = { x: bounds.x + this.surface.x, y: bounds.y + this.surface.y, width: this.surface.width, height: this.surface.height };
     const display = screen.getDisplayMatching(bounds);
     const area = display.workArea;
     const left = bounds.x - area.x;
@@ -170,9 +181,16 @@ class Overlay {
     };
   }
 
+  onMoveComplete() {
+    const manual = this.moving;
+    this.moving = false;
+    if (manual) this.onMoved();
+  }
+
   onMoved() {
     if (this.placing || !this.alive()) return;
     const bounds = this.win.getBounds();
+    if (this.placedBounds && bounds.x === this.placedBounds.x && bounds.y === this.placedBounds.y) return;
     const cursor = screen.getCursorScreenPoint();
     const display = screen.getDisplayNearestPoint(cursor);
     const area = dockArea(display);
@@ -184,7 +202,7 @@ class Overlay {
       else this.onLayout({ layoutBeforeDock: this.settings.get().layout, layout: 'dock' });
       return;
     }
-    this.settings.update({ position: this.positionFrom(bounds) });
+    this.savePosition(this.positionFrom(bounds));
     if (wasDock) this.onLayout({ layout: this.settings.get().layoutBeforeDock || 'card' });
     else this.place();
   }
@@ -194,18 +212,21 @@ class Overlay {
       const dock = this.settings.get().dock || {};
       this.settings.update({ dock: { ...dock, displayId } });
     } else {
-      const current = this.settings.get().position || this.defaultPosition();
-      this.settings.update({ position: { ...current, displayId } });
+      const current = this.getPosition() || this.defaultPosition();
+      this.savePosition({ ...current, displayId });
     }
     this.place();
     this.sendDock();
   }
 
-  resize(width, height) {
+  resize(width, height, surface = null) {
     const w = Math.max(40, Math.ceil(width));
     const h = Math.max(20, Math.ceil(height));
-    if (w === this.size.width && h === this.size.height) return;
+    const valid = surface && ['x', 'y', 'width', 'height'].every(key => Number.isFinite(surface[key])) && surface.x >= 0 && surface.y >= 0 && surface.width > 0 && surface.height > 0 && surface.x + surface.width <= w + 1 && surface.y + surface.height <= h + 1;
+    const next = valid ? Object.fromEntries(['x', 'y', 'width', 'height'].map(key => [key, Math.round(surface[key])])) : null;
+    if (w === this.size.width && h === this.size.height && JSON.stringify(next) === JSON.stringify(this.surface)) return;
     this.size = { width: w, height: h };
+    this.surface = next;
     this.place();
   }
 

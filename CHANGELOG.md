@@ -1,5 +1,23 @@
 # Histórico de versões
 
+## Em desenvolvimento
+
+- Inicialização com o Windows da versão de teste aponta para a pasta do projeto, abrindo sempre o código atual sem uma janela de terminal.
+- A posição considera a janela que continua na frente em cada monitor. Dar foco a um app em outra tela não faz o widget voltar para um jogo que ainda está coberto pelo Obsidian ou por outro programa.
+- Pedido de administrador dos sensores aguarda a confirmação do Windows sem abrir pedidos repetidos enquanto a sessão está bloqueada. Cancelar a inicialização encerra o pedido pendente do app.
+- Posição por jogo usa somente os executáveis cadastrados em Adicionar jogo; atividade de FPS não cadastra programas automaticamente. Abrir outro programa na tela do jogo recupera o desktop, preservando o perfil quando o jogo continua na outra tela.
+- Movimentos automáticos do Windows, como reposicionar janelas ao mudar a configuração dos monitores, não sobrescrevem o lugar do desktop ou dos jogos. Só um arraste manual grava uma posição nova.
+- Jogos identificados em primeiro plano continuam acompanhados mesmo quando não aparecem na enumeração de janelas. Restaurar o jogo recupera seu perfil, e a janela identificada é verificada diretamente ao usar outro monitor ou minimizar.
+- Posição por jogo acompanha as janelas cadastradas em todos os monitores. Usar outro app em outra tela mantém a posição do jogo; cobrir o jogo com outro programa na mesma tela, minimizar ou fechar suas janelas recupera a referência do desktop, mesmo se o FPS ainda mostrar o processo anterior.
+- Versão de teste usa uma pasta única de preferências, independente de como o app foi aberto, e recupera a configuração válida mais recente na primeira migração. Posição do desktop, perfis e opção de lembrar não se perdem ao reabrir pelo menu Iniciar.
+- Desligar a posição por jogo mantém o widget onde está e interrompe as trocas automáticas, preservando a referência anterior do desktop até o próximo movimento manual.
+- Menu rápido acompanha a largura do painel e preserva a posição dos sensores ao abrir e fechar. Coluna tem menos espaços e reúne hora, data e clima numa linha.
+- Aparência mantém a prévia à esquerda e o Estilo à direita no topo, distribuindo as demais seções entre as colunas para aproveitar os espaços livres. Os controles mantêm seu lugar durante os ajustes contínuos.
+- Arrastar logo ao entrar ou sair de um jogo salva no contexto correto, preservando separadamente a posição da área de trabalho e a de cada jogo.
+- Compacto ganhou a opção Coluna: largura menor, nomes acima das leituras e hora junto da data, preservando a fonte e os tamanhos escolhidos.
+- Nova opção Lembrar posição por jogo no Windows, desligada por padrão. Guarda o lugar do widget por executável, espera 2 segundos ao trocar de jogo e recupera a posição normal ao minimizar ou fechar o jogo.
+- Os executáveis dos jogos são cadastrados nas configurações. Posições ficam salvas entre aberturas do app, sem mudar o estilo ou tamanho global do widget.
+
 ## 0.6.0 — 2026-11-06
 
 ### Correções e melhorias

@@ -642,6 +642,50 @@ input[type='search'] {
   gap: 0.5rem;
 }
 
+.game-positions {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.game-positions li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.7rem 0;
+  border-top: 1px solid var(--border);
+}
+
+.game-positions li > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.game-positions strong {
+  display: block;
+  font-weight: 550;
+}
+
+.game-positions small {
+  display: block;
+  color: var(--muted);
+  margin-top: 0.2rem;
+}
+
+.game-positions button {
+  flex: none;
+}
+
+#game-position-error {
+  color: var(--warn);
+}
+
+.btn:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
 body:not([data-platform='linux']) .linux-only,
 body[data-platform='linux'] .win-only {
   display: none !important;
