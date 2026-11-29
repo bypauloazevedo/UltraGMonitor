@@ -11,6 +11,7 @@ if (process.env.CI !== 'true' && !process.argv.includes('--com-janelas')) {
 }
 
 const output = fs.mkdtempSync(path.join(os.tmpdir(), 'ultragmonitor-captura-retorno-'));
+app.setPath('home', output);
 app.setPath('userData', output);
 fs.writeFileSync(path.join(output, 'settings.json'), JSON.stringify({ language: 'pt', locked: false, monitoring: true, updateCheck: false, captureWinShiftS: false, autoSaveShots: false, fpsEnabled: false, hotkeys: { capture: '', record: '', history: '', lock: '', fps: '', visible: '' } }));
 const write = async () => {};
