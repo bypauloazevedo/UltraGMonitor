@@ -252,7 +252,7 @@
         <small class="help">As mudanças aparecem aqui na hora. A prévia usa as leituras atuais do seu PC.</small>
       </section>
 
-      <section data-tab="aparencia">
+      <section data-tab="aparencia" id="theme-section">
         <h2>Tema do programa</h2>
         <div class="segmented" id="theme">
           <button data-value="dark">Escuro</button>
@@ -262,7 +262,7 @@
         <small class="help">Muda as cores desta janela. O widget continua com o fundo e a cor de destaque que você escolheu.</small>
       </section>
 
-      <section data-tab="aparencia">
+      <section data-tab="aparencia" id="style-section">
         <h2>Estilo</h2>
         <div class="field">
           <div class="segmented four" id="layout">
@@ -286,9 +286,9 @@
           <span class="label">Arrumação do Compacto</span>
           <div class="segmented" id="compactLayout">
             <button data-value="list">Lista</button>
-            <button data-value="tall">Em pé</button>
+            <button data-value="tall">Coluna</button>
           </div>
-          <small class="help">Em pé centraliza hora, data e clima no topo. Lista reúne essas informações numa linha.</small>
+          <small class="help">Coluna deixa o nome acima das leituras, com hora, data e clima na mesma linha. Lista mostra nomes à esquerda e valores à direita.</small>
         </div>
         <div class="field">
           <span class="label">Tamanho geral <output id="scale-out" class="num"></output></span>
@@ -297,7 +297,26 @@
         </div>
       </section>
 
-      <section data-tab="aparencia">
+      <section data-tab="aparencia" class="win-only" id="game-positions-section">
+        <h2>Posição por jogo</h2>
+        <label class="switch-row">
+          <span>
+            Lembrar posição por jogo
+            <small>Usa o lugar salvo só para os jogos cadastrados. Outro programa na tela do jogo volta ao desktop; usar outra tela mantém o lugar do jogo.</small>
+          </span>
+          <input type="checkbox" id="rememberGamePositions" class="switch" />
+        </label>
+        <p class="help">Use Adicionar jogo e escolha o arquivo .exe que abre o jogo. Depois, entre nele e arraste o widget para guardar o lugar, separado do desktop. A troca espera 2 segundos.</p>
+        <p class="help">Só a posição muda por jogo. O estilo e o tamanho continuam iguais. No Dock, o encaixe na barra tem prioridade.</p>
+        <div class="actions">
+          <button class="btn ghost" id="game-position-add">Adicionar jogo</button>
+        </div>
+        <p class="help" id="game-position-status" role="status" aria-live="polite"></p>
+        <p class="help" id="game-position-error" role="alert" hidden></p>
+        <ul class="game-positions" id="game-position-list" aria-label="Jogos cadastrados"></ul>
+      </section>
+
+      <section data-tab="aparencia" id="colors-section">
         <h2>Cores e fundo</h2>
         <div class="field">
           <span class="label">Cor de destaque <output id="accent-out"></output></span>
@@ -309,7 +328,7 @@
         </div>
       </section>
 
-      <section data-tab="aparencia">
+      <section data-tab="aparencia" id="background-section">
         <h2>Fundo animado</h2>
         <div class="bg-current" id="bg-current"></div>
         <div class="actions">

@@ -31,6 +31,32 @@ function load(file, mocks, timers = {}) {
   return module.exports;
 }
 
+test('Prints e gravações usam suas pastas do sistema sem subpastas extras', t => {
+  const root = temporary(t);
+  const pictures = path.join(root, 'Imagens');
+  const videos = path.join(root, 'Vídeos');
+  const folders = load('src/main/folders.js', {
+    electron: { app: { getPath: name => ({ pictures, videos })[name] } },
+    './settings': { get: () => ({ shotsFolder: null, videosFolder: null }) },
+  });
+  assert.equal(folders.ensure('shots'), path.join(pictures, 'UltraGMonitor'));
+  assert.equal(folders.ensure('videos'), path.join(videos, 'UltraGMonitor'));
+  assert.deepEqual(fs.readdirSync(pictures), ['UltraGMonitor']);
+  assert.deepEqual(fs.readdirSync(folders.folder('shots')), []);
+  assert.deepEqual(fs.readdirSync(folders.folder('videos')), []);
+});
+
+test('Pastas de captura escolhidas manualmente continuam sendo respeitadas', t => {
+  const root = temporary(t);
+  const settings = { shotsFolder: path.join(root, 'prints escolhidos'), videosFolder: path.join(root, 'gravações escolhidas') };
+  const folders = load('src/main/folders.js', {
+    electron: { app: { getPath: () => { throw new Error('A pasta padrão não deve ser usada'); } } },
+    './settings': { get: () => settings },
+  });
+  assert.equal(folders.ensure('shots'), settings.shotsFolder);
+  assert.equal(folders.ensure('videos'), settings.videosFolder);
+});
+
 test('Sensores distinguem zero, carregamento, interrupção e leitura antiga', () => {
   const data = { receivedAt: 1000, cpu: { load: 0, temp: 0 }, admin: true, pawnio: true };
   assert.equal(health.reading(null, {}, {}, 1000), 'loading');
@@ -276,6 +302,33 @@ test('Sensores preservam admin na reconexão e respeitam recusa de elevação', 
   assert.equal(sensor.status.elevationDenied, true);
 });
 
+test('Pedido de administrador aguarda o usuário sem repetir janelas e pode ser cancelado', () => {
+  const timers = new Map();
+  let next = 0;
+  let answer;
+  let cancelled = 0;
+  const { Sensors } = load('src/main/sensors.js', { child_process: { execFileSync() { throw new Error(); }, execFile(_exe, _args, _options, callback) { answer = callback; return { kill() { cancelled++; } }; } } }, {
+    setTimeout: (fn, ms) => { timers.set(++next, { fn, ms }); return next; }, clearTimeout: timer => timers.delete(timer), clearInterval() {},
+  });
+  const sensor = new Sensors({ exe: 'sensor.exe' });
+  sensor.setStatus({ starting: true });
+  sensor.launchElevated([]);
+  assert.equal(sensor.status.awaitingElevation, true);
+  assert.equal(timers.size, 0);
+  sensor.stop();
+  answer(null);
+  assert.equal(cancelled, 1);
+  assert.equal(sensor.status.awaitingElevation, false);
+  assert.equal(sensor.status.starting, false);
+  assert.equal(timers.size, 0);
+  sensor.stopping = false;
+  sensor.launchElevated([]);
+  answer(null);
+  assert.equal(sensor.status.awaitingElevation, false);
+  assert.equal(timers.size, 1);
+  assert.equal([...timers.values()][0].ms, 30000);
+});
+
 test('Falha de cópia mantém a captura aberta; salvamento parcial tem aviso próprio', async () => {
   const messages = [];
   let writeFails = true;
@@ -299,6 +352,23 @@ test('Vídeo salvo com falha de cópia não promete Ctrl+V', async () => {
   assert.equal(await recorder.done(), true);
   assert.match(messages[0], /Vídeo salvo, mas não deu pra copiar/);
   assert.doesNotMatch(messages[0], /Ctrl\+V/);
+});
+
+test('Sensores preservam os executáveis dos jogos ao reconectar, inclusive caminhos com acentos', () => {
+  const { Sensors } = load('src/main/sensors.js', { child_process: { execFileSync() { throw new Error(); } } }, { setInterval: () => 1, clearInterval() {} });
+  const worker = new Sensors({ exe: 'sensor.exe' });
+  const commands = [];
+  const files = ['C:\\Jogos\\Ação\\cliente.exe', 'D:\\Rocket League\\RocketLeague.exe'];
+  worker.send = command => commands.push(command);
+  worker.setGamePositions(true, files);
+  const socket = new EventEmitter();
+  socket.setEncoding = () => {};
+  worker.onConnection(socket);
+  const payloads = commands.filter(command => command.startsWith('positions on '));
+  assert.equal(payloads.length, 2);
+  for (const command of payloads) assert.deepEqual(Buffer.from(command.split(' ')[3], 'base64').toString('utf8').split('\0'), files);
+  worker.setGamePositions(false);
+  assert.equal(commands.at(-1), 'positions off');
 });
 
 test('Widget escondido não mantém os temporizadores de posição e mouse', () => {
@@ -540,6 +610,74 @@ test('Quadro atrasado de uma captura anterior não exibe a próxima janela', () 
   capture.ready(4);
   assert.deepEqual(shown, ['show']);
   assert.equal(capture.shot, null);
+});
+
+test('Posição automática e redimensionamento não sobrescrevem o lugar salvo pelo usuário', () => {
+  const display = { id: 2, bounds: { x: -1920, y: 0, width: 1920, height: 1080 }, workArea: { x: -1920, y: 0, width: 1920, height: 1040 } };
+  const screen = { getAllDisplays: () => [display], getPrimaryDisplay: () => display, getDisplayMatching: () => display, getDisplayNearestPoint: () => display, getCursorScreenPoint: () => ({ x: -500, y: 500 }) };
+  const { Overlay } = load('src/main/overlay.js', { electron: { screen } });
+  const values = { layout: 'compact', position: { displayId: 2, anchorX: 'right', anchorY: 'top', offsetX: 32, offsetY: 32 } };
+  let selected = { displayId: 2, anchorX: 'left', anchorY: 'bottom', offsetX: 80, offsetY: 100 };
+  const saves = [];
+  const overlay = new Overlay({ get: () => values }, { getPosition: () => selected, savePosition: position => { saves.push(position); selected = position; } });
+  let bounds;
+  overlay.win = { isDestroyed: () => false, getBounds: () => bounds, setBounds: next => { bounds = next; } };
+  overlay.size = { width: 180, height: 220 };
+  overlay.place();
+  assert.deepEqual(bounds, { x: -1840, y: 720, width: 180, height: 220 });
+  overlay.onMoved();
+  overlay.resize(190, 260);
+  overlay.onMoved();
+  assert.equal(saves.length, 0);
+  bounds = { ...bounds, x: -1720, y: 500 };
+  overlay.onMoved();
+  assert.equal(saves.length, 1);
+  assert.deepEqual(selected, { displayId: 2, anchorX: 'left', anchorY: 'bottom', offsetX: 200, offsetY: 280 });
+  assert.equal(values.position.offsetX, 32);
+  selected = { ...selected, displayId: 999, offsetX: 5000, offsetY: 5000 };
+  overlay.place();
+  assert.deepEqual(bounds, { x: -190, y: 0, width: 190, height: 260 });
+  overlay.onMoved();
+  assert.equal(saves.length, 1);
+});
+
+test('Movimentos do Windows só são salvos quando houve arraste manual do widget', () => {
+  const { Overlay } = load('src/main/overlay.js', { electron: {} });
+  const overlay = new Overlay({ get: () => ({}) }, {});
+  let saved = 0;
+  overlay.onMoved = () => { saved++; };
+  overlay.onMoveComplete();
+  assert.equal(saved, 0);
+  overlay.moving = true;
+  overlay.onMoveComplete();
+  assert.equal(saved, 1);
+  assert.equal(overlay.moving, false);
+  overlay.onMoveComplete();
+  assert.equal(saved, 1);
+});
+
+test('Abrir e fechar o menu preserva o painel nos quatro cantos e salva só a área dos sensores', () => {
+  const display = { id: 1, bounds: { x: 0, y: 0, width: 1920, height: 1080 }, workArea: { x: 0, y: 0, width: 1920, height: 1040 } };
+  const screen = { getAllDisplays: () => [display], getPrimaryDisplay: () => display, getDisplayMatching: () => display };
+  const { Overlay } = load('src/main/overlay.js', { electron: { screen } });
+  for (const anchorX of ['left', 'right']) for (const anchorY of ['top', 'bottom']) {
+    const position = { displayId: 1, anchorX, anchorY, offsetX: 80, offsetY: 100 };
+    const overlay = new Overlay({ get: () => ({ layout: 'compact', position }) }, {});
+    let bounds;
+    overlay.win = { isDestroyed: () => false, setBounds: next => { bounds = next; } };
+    const closed = { x: 0, y: anchorY === 'bottom' ? 34 : 0, width: 180, height: 200 };
+    overlay.resize(180, 234, closed);
+    const before = { x: bounds.x + closed.x, y: bounds.y + closed.y };
+    const open = { x: 0, y: anchorY === 'bottom' ? 170 : 0, width: 180, height: 200 };
+    overlay.resize(180, 370, open);
+    assert.deepEqual({ x: bounds.x + open.x, y: bounds.y + open.y }, before);
+    assert.deepEqual(overlay.positionFrom(bounds), position);
+    overlay.resize(180, 234, closed);
+    assert.deepEqual({ x: bounds.x + closed.x, y: bounds.y + closed.y }, before);
+    assert.deepEqual(overlay.positionFrom(bounds), position);
+    overlay.resize(180, 234, { x: -1, y: 0, width: 180, height: 200 });
+    assert.equal(overlay.surface, null);
+  }
 });
 
 test('Captura mantém o painel visível sem disputar os cliques e a posição das janelas', () => {

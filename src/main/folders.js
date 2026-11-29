@@ -2,12 +2,11 @@ const fs = require('fs');
 const path = require('path');
 const { app } = require('electron');
 const settings = require('./settings');
-const { t } = require('../renderer/shared/i18n');
 
 const KEYS = { shots: 'shotsFolder', videos: 'videosFolder' };
 
 function fallback(kind) {
-  return path.join(app.getPath('pictures'), 'UltraGMonitor', kind === 'shots' ? t('Prints') : t('Vídeos'));
+  return path.join(app.getPath(kind === 'shots' ? 'pictures' : 'videos'), 'UltraGMonitor');
 }
 
 function folder(kind) {
