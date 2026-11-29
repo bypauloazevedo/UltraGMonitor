@@ -10,6 +10,7 @@ if (process.env.CI !== 'true' && !process.argv.includes('--com-janelas')) {
 }
 
 const output = fs.mkdtempSync(path.join(os.tmpdir(), 'ultragmonitor-abertura-'));
+app.setPath('home', output);
 app.setPath('userData', output);
 fs.writeFileSync(path.join(output, 'settings.json'), JSON.stringify({ language: 'pt', locked: false, monitoring: false, updateCheck: false, captureWinShiftS: false, hotkeys: { capture: '', record: '', history: '', lock: '', fps: '', visible: '' } }));
 const errors = [];
