@@ -116,7 +116,7 @@ Se você também vive entre o código e o jogo, ou só quer entender de verdade 
 - **Últimos prints:** uma janelinha com os prints e vídeos mais recentes. Clique pra copiar de novo, arraste pra soltar direto no chat ou no e-mail, ou use o botão direito pra fixar, abrir, mostrar na pasta ou mandar pra lixeira.
 - No Windows, dá pra usar o **`Win+Shift+S`** ou **`Ctrl+Win+Shift+S`** pra abrir a captura do UltraGMonitor no lugar da Ferramenta de Captura (opcional, na aba Atalhos). O atalho tem um ajudante próprio, funciona mesmo com os sensores parados e mostra seu estado nas configurações.
 - A seleção abre em todos os monitores: escolha a área na tela que quiser. A barra de ferramentas começa só na tela principal e acompanha a seleção em outra tela, mantendo o modo de print ou vídeo e os ajustes escolhidos. Cada monitor mantém sua escala, inclusive com resoluções e tamanhos de texto diferentes. Esc fecha a captura em todas as telas.
-- Por padrão, prints vão direto pra `Imagens\UltraGMonitor` e gravações pra `Vídeos\UltraGMonitor`, sem subpastas extras. Dá pra trocar cada pasta na aba Captura.
+- Por padrão, prints vão direto pra `Imagens\UGM_Image` e gravações pra `Vídeos\UGM_Video`, sem subpastas extras. Dá pra trocar cada pasta na aba Captura.
 
 ### Gravação de vídeo
 
