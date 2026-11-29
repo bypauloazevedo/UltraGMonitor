@@ -2,6 +2,24 @@
 
 ## Em desenvolvimento
 
+## 0.7.1 — 2026-11-28
+
+### Correções
+
+- Removida a função Lembrar posição por jogo, incluindo a opção nas configurações, o cadastro de executáveis e o acompanhamento de janelas pelo sensor.
+- O widget mantém a posição escolhida manualmente ao abrir, minimizar ou trocar de jogo. Configurações antigas da função removida são ignoradas, preservando a posição manual e as preferências do FPS.
+- O medidor de FPS continua funcionando. Prints seguem em Imagens\UGM_Image e vídeos em Vídeos\UGM_Video, direto nessas pastas.
+
+### Downloads e compatibilidade
+
+- **Windows 10/11, 64 bits:** `UltraGMonitor-Setup.exe`. Instale por cima da versão anterior para manter as configurações.
+- **Ubuntu, Mint e derivados do Debian:** `UltraGMonitor-linux-amd64.deb`.
+- **Outras distribuições Linux:** `UltraGMonitor-linux-x86_64.AppImage`.
+
+Os executáveis do Windows continuam sem assinatura digital. O Linux continua em beta, com as limitações de FPS, Dock, atalhos no Wayland e áudio do PC.
+
+[Todas as mudanças desde a 0.7.0](https://github.com/bypauloazevedo/UltraGMonitor/compare/v0.7.0...v0.7.1)
+
 ## 0.7.0 — 2026-11-28
 
 ### Correções e melhorias
@@ -13,14 +31,9 @@
 - Versão de teste usa uma pasta única de preferências e recupera a configuração válida mais recente na primeira migração. As preferências são preservadas ao reabrir pelo menu Iniciar.
 - Inicialização com o Windows da versão de teste aponta para a pasta do projeto, abrindo sempre o código atual sem uma janela de terminal.
 - Pedido de administrador dos sensores aguarda a confirmação do Windows sem abrir pedidos repetidos enquanto a sessão está bloqueada. Cancelar a inicialização encerra o pedido pendente do app.
-- Movimentos automáticos do Windows, como reposicionar janelas ao mudar a configuração dos monitores, não sobrescrevem o lugar do desktop ou dos jogos. Só um arraste manual grava uma posição nova.
+- Movimentos automáticos do Windows, como reposicionar janelas ao mudar a configuração dos monitores, não sobrescrevem o lugar salvo. Só um arraste manual grava uma posição nova.
 
-### Posição por jogo — experimental
-
-- Nova opção Lembrar posição por jogo no Windows, desligada por padrão. Usa somente os executáveis cadastrados em Adicionar jogo, sem cadastrar programas pela atividade de FPS.
-- Guarda separadamente o lugar do desktop e de cada jogo, com espera de 2 segundos para trocar. Arrastar logo ao entrar ou sair de um jogo salva no contexto observado, sem alterar o estilo ou tamanho global do widget.
-- Considera a janela que continua na frente em cada monitor. Usar outro monitor mantém o perfil quando o jogo continua exposto; cobrir o jogo na mesma tela, minimizar ou fechar suas janelas recupera a referência do desktop.
-- Desligar a posição por jogo mantém o widget onde está e interrompe as trocas automáticas, preservando a referência anterior do desktop até o próximo movimento manual.
+- A opção experimental de posição por jogo desta versão foi retirada na 0.7.1.
 
 ### Downloads e compatibilidade
 

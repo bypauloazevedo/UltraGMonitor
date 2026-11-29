@@ -16,7 +16,6 @@ const { Recorder } = require('./recorder');
 const { Updates, upgradeWithWinget } = require('./updates');
 const { History } = require('./history');
 const { Ocr } = require('./ocr');
-const { GamePositions } = require('./game-positions');
 const { configureDevData } = require('./dev-data');
 const i18n = require('../renderer/shared/i18n');
 const { t } = i18n;
@@ -54,8 +53,6 @@ let updateNotice = null;
 let updating = false;
 let history = null;
 let ocr = null;
-let gamePositions = null;
-let pickingGame = false;
 
 function toggleRecording() {
   if (recorder.active) recorder.stop();
@@ -89,8 +86,6 @@ function state() {
     hotkeys: hotkeys(),
     hotkeyStatus,
     captureShortcut: keyboard ? keyboard.status : null,
-    gamePositions: gamePositions ? gamePositions.status() : null,
-    widgetPosition: gamePositions ? gamePositions.position() : settings.get().position,
     version: app.getVersion(),
     update: updates ? updates.latest : null,
     folders: { shots: folders.folder('shots'), videos: folders.folder('videos') },
@@ -207,8 +202,6 @@ function applySettings(patch) {
     overlay.refreshVisibility();
   }
   if (patch.captureWinShiftS !== undefined) setCaptureShortcut(!!next.captureWinShiftS);
-  if (patch.rememberGamePositions !== undefined || patch.gamePositions !== undefined) sensors.setGamePositions?.(!!next.rememberGamePositions, next.gamePositions.map(profile => profile.executable));
-  if (patch.rememberGamePositions !== undefined || patch.gamePositions !== undefined || patch.layout !== undefined || patch.monitoring !== undefined) gamePositions?.refresh();
   if (patch.shotsFolder !== undefined || patch.videosFolder !== undefined) broadcast('state', state());
   if (patch.city !== undefined) weather.refresh();
   if (patch.hotkeys !== undefined) registerHotkeys();
@@ -333,8 +326,6 @@ function toggleVisible() {
 function startSensors(elevated) {
   const s = settings.get();
   sensors.monitoring = monitoringOn();
-  sensors.gamePositions = !!s.rememberGamePositions;
-  sensors.gameExecutables = s.gamePositions.map(profile => profile.executable);
   sensors.start({ elevated, fps: s.fpsEnabled && monitoringOn() });
 }
 
@@ -518,20 +509,6 @@ function registerIpc() {
   ipcMain.handle('hotkeys:pause', () => { globalShortcut.unregisterAll(); if (keyboard) keyboard.setHook(false); });
   ipcMain.handle('hotkeys:resume', () => { registerHotkeys(); if (keyboard && settings.get().captureWinShiftS) keyboard.setHook(true); });
   ipcMain.handle('capture:image', (e) => capture.image(e.sender));
-  ipcMain.handle('game-positions:add', async (e) => {
-    if (!IS_WIN || !gamePositions || e.sender !== settingsWin?.webContents || pickingGame) return { ok: false };
-    pickingGame = true;
-    try {
-      const result = await dialog.showOpenDialog(settingsWin, { title: t('Escolher executável do jogo'), properties: ['openFile'], filters: [{ name: t('Aplicativo Windows'), extensions: ['exe'] }] });
-      if (result.canceled || !result.filePaths[0]) return { canceled: true };
-      return { ok: gamePositions.add(result.filePaths[0]) };
-    } finally { pickingGame = false; }
-  });
-  ipcMain.handle('game-positions:remove', (e, executable) => {
-    if (e.sender !== settingsWin?.webContents || typeof executable !== 'string' || !gamePositions) return false;
-    gamePositions.remove(executable);
-    return true;
-  });
   ipcMain.on('capture:ready', (e, session) => { if (capture.owns(e.sender)) capture.ready(session, e.sender); });
   ipcMain.on('capture:select', (e, session) => capture.select(session, e.sender));
   ipcMain.on('capture:options', (e, value) => capture.setOptions(value?.session, e.sender, value));
@@ -608,7 +585,6 @@ app.whenReady().then(() => {
   sensors.on('data', (data) => {
     lastSensors = { ...data, receivedAt: Date.now() };
     overlay.setFullscreen(data.fullscreen);
-    gamePositions?.update(data.foreground, data.fps, { paused: !!capture?.busy || !!overlay?.moving || pickingGame });
     broadcast('sensors', lastSensors);
   });
   sensors.on('status', () => broadcast('state', state()));
@@ -629,20 +605,7 @@ app.whenReady().then(() => {
 
   background.serve(() => settings.get().background);
   registerIpc();
-  gamePositions = new GamePositions({
-    supported: IS_WIN,
-    getSettings: () => settings.get(),
-    saveSettings: patch => {
-      const next = settings.update(patch);
-      if (patch.gamePositions !== undefined) sensors.setGamePositions?.(!!next.rememberGamePositions, next.gamePositions.map(profile => profile.executable));
-      return next;
-    },
-    onChange: ({ reposition }) => {
-      if (reposition) overlay?.place();
-      broadcast('state', state());
-    },
-  });
-  overlay = new Overlay(settings, { onLayout: applySettings, getPosition: () => gamePositions.position(), savePosition: position => gamePositions.savePosition(position) });
+  overlay = new Overlay(settings, { onLayout: applySettings });
   overlay.dockExtra = { light: taskbarIsLight() };
   overlay.create();
   toast = new Toast();

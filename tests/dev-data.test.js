@@ -24,30 +24,28 @@ function fixture(t) {
   return { app, root, home, original, cached, save };
 }
 
-test('Teste usa uma pasta única e recupera os perfis e o desktop da configuração mais recente', t => {
+test('Teste usa uma pasta única e recupera a posição manual e as preferências mais recentes', t => {
   const f = fixture(t);
   const position = { displayId: 1, anchorX: 'right', anchorY: 'top', offsetX: 16, offsetY: 16 };
-  const profile = { executable: 'C:\\Jogos\\Tibia\\client.exe', name: 'Tibia', position: { ...position, offsetY: 400 } };
   f.save(f.original, { layout: 'compact', position: { ...position, offsetX: 555 } }, '2026-11-01');
-  f.save(f.cached, { layout: 'compact', rememberGamePositions: true, gamePositions: [profile], position }, '2026-11-02');
+  f.save(f.cached, { layout: 'compact', opacity: 0.35, position }, '2026-11-02');
   const result = configureDevData(f.app, 'win32');
   assert.equal(f.app.selected, path.join(f.home, 'Aplicativos', 'UltraGMonitor-Teste', 'Dados'));
   assert.equal(result.source, path.join(f.cached, 'settings.json'));
   const migrated = storage.read(path.join(result.directory, 'settings.json')).value;
   assert.deepEqual(migrated.position, position);
-  assert.deepEqual(migrated.gamePositions, [profile]);
-  assert.equal(migrated.rememberGamePositions, true);
+  assert.equal(migrated.opacity, 0.35);
 });
 
 test('Reabrir por outro caminho mantém a pasta única e não substitui as preferências por uma cópia antiga', t => {
   const f = fixture(t);
-  f.save(f.original, { layout: 'compact', rememberGamePositions: true }, '2026-11-01');
+  f.save(f.original, { layout: 'compact', opacity: 0.35 }, '2026-11-01');
   const first = configureDevData(f.app, 'win32');
-  storage.write(path.join(first.directory, 'settings.json'), { layout: 'bar', rememberGamePositions: true });
-  f.save(f.cached, { layout: 'card', rememberGamePositions: false }, '2026-11-08');
+  storage.write(path.join(first.directory, 'settings.json'), { layout: 'bar', opacity: 0.6 });
+  f.save(f.cached, { layout: 'card', opacity: 0.9 }, '2026-11-08');
   const reopened = configureDevData(f.app, 'win32');
   assert.equal(reopened.source, null);
-  assert.deepEqual(storage.read(path.join(reopened.directory, 'settings.json')).value, { layout: 'bar', rememberGamePositions: true });
+  assert.deepEqual(storage.read(path.join(reopened.directory, 'settings.json')).value, { layout: 'bar', opacity: 0.6 });
 });
 
 test('Migração ignora arquivo corrompido e recupera uma configuração válida', t => {
