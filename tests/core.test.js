@@ -31,6 +31,32 @@ function load(file, mocks, timers = {}) {
   return module.exports;
 }
 
+test('Prints e gravações usam suas pastas do sistema sem subpastas extras', t => {
+  const root = temporary(t);
+  const pictures = path.join(root, 'Imagens');
+  const videos = path.join(root, 'Vídeos');
+  const folders = load('src/main/folders.js', {
+    electron: { app: { getPath: name => ({ pictures, videos })[name] } },
+    './settings': { get: () => ({ shotsFolder: null, videosFolder: null }) },
+  });
+  assert.equal(folders.ensure('shots'), path.join(pictures, 'UltraGMonitor'));
+  assert.equal(folders.ensure('videos'), path.join(videos, 'UltraGMonitor'));
+  assert.deepEqual(fs.readdirSync(pictures), ['UltraGMonitor']);
+  assert.deepEqual(fs.readdirSync(folders.folder('shots')), []);
+  assert.deepEqual(fs.readdirSync(folders.folder('videos')), []);
+});
+
+test('Pastas de captura escolhidas manualmente continuam sendo respeitadas', t => {
+  const root = temporary(t);
+  const settings = { shotsFolder: path.join(root, 'prints escolhidos'), videosFolder: path.join(root, 'gravações escolhidas') };
+  const folders = load('src/main/folders.js', {
+    electron: { app: { getPath: () => { throw new Error('A pasta padrão não deve ser usada'); } } },
+    './settings': { get: () => settings },
+  });
+  assert.equal(folders.ensure('shots'), settings.shotsFolder);
+  assert.equal(folders.ensure('videos'), settings.videosFolder);
+});
+
 test('Sensores distinguem zero, carregamento, interrupção e leitura antiga', () => {
   const data = { receivedAt: 1000, cpu: { load: 0, temp: 0 }, admin: true, pawnio: true };
   assert.equal(health.reading(null, {}, {}, 1000), 'loading');

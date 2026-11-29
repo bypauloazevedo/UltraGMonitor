@@ -2,6 +2,7 @@
 
 ## Em desenvolvimento
 
+- Prints ficam direto em Imagens\UltraGMonitor e gravações em Vídeos\UltraGMonitor, sem subpastas extras. Pastas escolhidas manualmente continuam sendo respeitadas.
 - Inicialização com o Windows da versão de teste aponta para a pasta do projeto, abrindo sempre o código atual sem uma janela de terminal.
 - A posição considera a janela que continua na frente em cada monitor. Dar foco a um app em outra tela não faz o widget voltar para um jogo que ainda está coberto pelo Obsidian ou por outro programa.
 - Pedido de administrador dos sensores aguarda a confirmação do Windows sem abrir pedidos repetidos enquanto a sessão está bloqueada. Cancelar a inicialização encerra o pedido pendente do app.
