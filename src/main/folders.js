@@ -6,7 +6,7 @@ const settings = require('./settings');
 const KEYS = { shots: 'shotsFolder', videos: 'videosFolder' };
 
 function fallback(kind) {
-  return path.join(app.getPath(kind === 'shots' ? 'pictures' : 'videos'), 'UltraGMonitor');
+  return path.join(app.getPath(kind === 'shots' ? 'pictures' : 'videos'), kind === 'shots' ? 'UGM_Image' : 'UGM_Video');
 }
 
 function folder(kind) {

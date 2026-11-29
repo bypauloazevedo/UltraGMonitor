@@ -39,9 +39,10 @@ test('Prints e gravações usam suas pastas do sistema sem subpastas extras', t 
     electron: { app: { getPath: name => ({ pictures, videos })[name] } },
     './settings': { get: () => ({ shotsFolder: null, videosFolder: null }) },
   });
-  assert.equal(folders.ensure('shots'), path.join(pictures, 'UltraGMonitor'));
-  assert.equal(folders.ensure('videos'), path.join(videos, 'UltraGMonitor'));
-  assert.deepEqual(fs.readdirSync(pictures), ['UltraGMonitor']);
+  assert.equal(folders.ensure('shots'), path.join(pictures, 'UGM_Image'));
+  assert.equal(folders.ensure('videos'), path.join(videos, 'UGM_Video'));
+  assert.deepEqual(fs.readdirSync(pictures), ['UGM_Image']);
+  assert.deepEqual(fs.readdirSync(videos), ['UGM_Video']);
   assert.deepEqual(fs.readdirSync(folders.folder('shots')), []);
   assert.deepEqual(fs.readdirSync(folders.folder('videos')), []);
 });
