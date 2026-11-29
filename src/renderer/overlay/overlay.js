@@ -60,7 +60,7 @@ function metricKeys() {
 }
 
 function anchor() {
-  const pos = settings.position || { anchorX: 'right', anchorY: 'top' };
+  const pos = appState.widgetPosition || settings.position || { anchorX: 'right', anchorY: 'top' };
   return { x: pos.anchorX === 'left' ? 'r' : 'l', y: pos.anchorY === 'top' ? 'b' : 't' };
 }
 
@@ -297,6 +297,7 @@ function build() {
   if (isDock()) root.innerHTML = buildDock();
   else root.innerHTML = settings.layout === 'card' ? buildCard() : buildMini();
   root.classList.remove('gutter-t', 'gutter-b');
+  root.classList.toggle('menu-t', anchor().y === 't');
   if (!isDock()) {
     if (settings.locked) {
       const a = anchor();
@@ -452,8 +453,17 @@ function setMetric(key, { value, level, temp, tempLevel, extra, mini2 }) {
 function updateLabels() {
   for (const key of ['cpu', 'gpu', 'ram', 'disk']) {
     const value = hwLabel(key);
-    text(`${key}.label`, value);
-    each(`${key}.label`, (el) => el.classList.toggle('is-name', value !== LABELS[key]));
+    each(`${key}.label`, (el) => {
+      if (el.textContent !== value) {
+        const words = value.split(/\s+/);
+        el.replaceChildren(...words.flatMap((word, i) => {
+          const span = document.createElement('span');
+          span.textContent = word;
+          return i ? [document.createTextNode(' '), span] : [span];
+        }));
+      }
+      el.classList.toggle('is-name', value !== LABELS[key]);
+    });
   }
 }
 
@@ -702,7 +712,8 @@ root.addEventListener('click', (event) => {
 
 new ResizeObserver(() => {
   const rect = root.getBoundingClientRect();
-  window.hud.resize(rect.width, rect.height);
+  const surface = root.querySelector('.surface')?.getBoundingClientRect();
+  window.hud.resize(rect.width, rect.height, surface ? { x: surface.left - rect.left, y: surface.top - rect.top, width: surface.width, height: surface.height } : null);
   reportHandle();
 }).observe(root);
 
@@ -732,6 +743,7 @@ async function init() {
   window.hud.onState((next) => {
     appState = next;
     syncFps();
+    build();
     updateSensors();
   });
   window.hud.onWeather((data) => {

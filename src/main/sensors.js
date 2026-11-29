@@ -29,11 +29,14 @@ class Sensors extends EventEmitter {
     this.fps = false;
     this.hook = false;
     this.monitoring = true;
+    this.gamePositions = false;
+    this.gameExecutables = [];
     this.stopping = false;
     this.crashes = 0;
     this.restartTimer = null;
     this.shots = new Map();
     this.elevatedRequested = false;
+    this.elevationProcess = null;
     this.connectionTimer = null;
     this.watchdog = null;
     this.lastReading = 0;
@@ -55,7 +58,7 @@ class Sensors extends EventEmitter {
     this.fps = fps;
     this.elevatedRequested = !!elevated;
     this.readings = 0;
-    this.setStatus({ running: false, starting: true, missing: false, failed: false, ...(this.keyboardOnly ? { hookActive: false } : {}) });
+    this.setStatus({ running: false, starting: true, missing: false, failed: false, awaitingElevation: false, ...(this.keyboardOnly ? { hookActive: false } : {}) });
     if (!fs.existsSync(this.exe)) {
       this.setStatus({ running: false, starting: false, missing: true });
       return;
@@ -75,8 +78,14 @@ class Sensors extends EventEmitter {
       if (elevated && !this.electronAdmin) this.launchElevated(args);
       else this.launchDirect(args);
     });
+  }
+
+  waitForConnection() {
+    clearTimeout(this.connectionTimer);
+    if (this.socket || this.stopping) return;
+    const generation = this.generation;
     this.connectionTimer = setTimeout(() => {
-      if (!this.socket && !this.stopping) this.scheduleRestart();
+      if (generation === this.generation && !this.socket && !this.stopping) this.scheduleRestart();
     }, 30000);
   }
 
@@ -93,10 +102,14 @@ class Sensors extends EventEmitter {
       this.child = null;
       if (this.keyboardOnly && !this.stopping) this.scheduleRestart();
     });
+    this.waitForConnection();
   }
 
   launchElevated(args) {
     const generation = this.generation;
+    clearTimeout(this.connectionTimer);
+    this.connectionTimer = null;
+    this.setStatus({ awaitingElevation: true });
     const list = args.map((a) => psQuote(a.includes(' ') ? `"${a}"` : a)).join(',');
     const script = [
       '$ErrorActionPreference = "Stop"',
@@ -106,14 +119,17 @@ class Sensors extends EventEmitter {
       '} catch { exit 1 }',
     ].join('\n');
     const encoded = Buffer.from(script, 'utf16le').toString('base64');
-    execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded], { windowsHide: true }, (err) => {
+    this.elevationProcess = execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded], { windowsHide: true }, (err) => {
       if (this.stopping || generation !== this.generation) return;
+      this.elevationProcess = null;
+      this.setStatus({ awaitingElevation: false });
       if (err) {
         this.elevatedRequested = false;
         this.setStatus({ elevationDenied: true, elevated: false });
         this.launchDirect(args);
       } else {
         this.setStatus({ elevationDenied: false, elevated: true });
+        this.waitForConnection();
       }
     });
   }
@@ -131,7 +147,10 @@ class Sensors extends EventEmitter {
     this.watchdog = setInterval(() => {
       if ((this.keyboardOnly ? this.hook : this.monitoring) && Date.now() - this.lastReading > 8000) socket.destroy();
     }, 2000);
-    if (!this.keyboardOnly) this.send(`monitor ${this.monitoring ? 'on' : 'off'}`);
+    if (!this.keyboardOnly) {
+      this.send(`monitor ${this.monitoring ? 'on' : 'off'}`);
+      this.setGamePositions(this.gamePositions);
+    }
     this.send(`hook ${this.hook ? 'on' : 'off'}`);
     socket.setEncoding('utf8');
     let buffer = '';
@@ -232,6 +251,13 @@ class Sensors extends EventEmitter {
     this.send(`hook ${on ? 'on' : 'off'}`);
   }
 
+  setGamePositions(on, executables = this.gameExecutables) {
+    this.gamePositions = on === true;
+    this.gameExecutables = executables;
+    const encoded = Buffer.from(executables.join('\0'), 'utf8').toString('base64');
+    if (!this.keyboardOnly) this.send(this.gamePositions ? `positions on ${process.pid} ${encoded}` : 'positions off');
+  }
+
   setMonitoring(on) {
     this.monitoring = on;
     this.lastReading = Date.now();
@@ -240,6 +266,11 @@ class Sensors extends EventEmitter {
 
   stop() {
     this.stopping = true;
+    if (this.status.running || this.status.starting || this.status.awaitingElevation) this.setStatus({ running: false, starting: false, awaitingElevation: false });
+    if (this.elevationProcess) {
+      this.elevationProcess.kill();
+      this.elevationProcess = null;
+    }
     clearTimeout(this.restartTimer);
     this.restartTimer = null;
     clearTimeout(this.connectionTimer);

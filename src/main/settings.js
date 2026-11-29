@@ -62,6 +62,8 @@ const DEFAULTS = {
   hidden: false,
   startWithWindows: false,
   position: null,
+  rememberGamePositions: false,
+  gamePositions: [],
   dock: null,
   layoutBeforeDock: 'card',
   historyBounds: null,
