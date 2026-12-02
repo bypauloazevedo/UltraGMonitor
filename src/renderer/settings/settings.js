@@ -20,13 +20,15 @@ let sensors = null;
 let allFonts = false;
 let previewFrame = null;
 let previewSize = { width: 400, height: 300 };
+let aiData = { providers: [] };
+let aiPreview = null;
 
 function updatePreview() {
   if (!previewFrame) return;
   previewFrame.contentWindow.postMessage({
     type: 'preview:update', visible: activeTab === 'aparencia',
     settings: { ...settings, locked: true, hidden: false, position: null },
-    sensors, state: appState, weather: previewWeather,
+    sensors, state: appState, weather: previewWeather, aiUsage: aiData,
   }, '*');
 }
 
@@ -588,13 +590,69 @@ function renderAll() {
   renderFolders();
   renderLock();
   renderHotkeys();
+  renderAiUsage();
   ensurePreview();
   updatePreview();
   scheduleLayout();
 }
 
+function renderAiUsage() {
+  const config = settings.aiUsage || {};
+  $('ai-enabled').checked = !!config.enabled;
+  $('ai-mode').querySelectorAll('button').forEach(button => button.classList.toggle('on', button.dataset.value === (config.mode || 'separate')));
+  for (const [id, value] of [['ai-style', config.style || 'full'], ['ai-measure', config.measure || 'used'], ['ai-bars', config.barLayout || 'stacked'], ['ai-edge', config.edge || 'right']]) $(id).querySelectorAll('button').forEach(button => button.classList.toggle('on', button.dataset.value === value));
+  $('ai-edge-field').hidden = config.mode !== 'lateral';
+  $('ai-bars-field').hidden = config.style === 'mini' || config.mode === 'lateral';
+  $('ai-style').closest('.field').hidden = config.mode === 'lateral';
+  if (!aiPreview) aiPreview = window.HudAiUsage.mount($('ai-live-preview'), { id: 'settings-ai', config });
+  aiPreview.configure(config);
+  aiPreview.render(aiData);
+  $('ai-preview-empty').hidden = window.HudAiUsage.visible(aiData).length > 0;
+  if (!$('ai-providers').children.length) {
+    for (const [id, name] of [['codex', 'Codex'], ['claude', 'Claude'], ['antigravity', 'Antigravity']]) {
+      const row = document.createElement('div');
+      row.className = 'ai-provider-setting';
+      const label = document.createElement('label');
+      label.className = 'switch-row';
+      const text = document.createElement('span');
+      text.textContent = name;
+      const detail = document.createElement('small');
+      detail.id = `ai-status-${id}`;
+      text.appendChild(detail);
+      const input = document.createElement('input');
+      input.type = 'checkbox'; input.className = 'switch'; input.id = `ai-provider-${id}`;
+      input.addEventListener('change', () => save({ aiUsage: { providers: { [id]: input.checked } } }));
+      label.append(text, input); row.appendChild(label);
+      if (id !== 'antigravity') {
+        const login = document.createElement('button');
+        login.type = 'button'; login.className = 'btn ghost'; login.textContent = t('Entrar'); login.id = `ai-connect-${id}`;
+        login.addEventListener('click', async () => {
+          login.disabled = true;
+          login.textContent = t('Conectando…');
+          $('ai-feedback').textContent = t('Conclua a entrada no navegador. Nenhuma mensagem será enviada.');
+          try {
+            const ok = await window.hud.connectAi(id);
+            $('ai-feedback').textContent = t(ok ? 'Conta conectada.' : 'Entrada não concluída. Abra o aplicativo, confira o login e tente atualizar os limites.');
+          } catch {
+            $('ai-feedback').textContent = t('Não deu pra conectar. Abra o aplicativo e tente novamente.');
+          } finally { login.disabled = false; login.textContent = t('Entrar'); }
+        });
+        row.appendChild(login);
+      }
+      $('ai-providers').appendChild(row);
+    }
+  }
+  for (const id of ['codex', 'claude', 'antigravity']) {
+    $(`ai-provider-${id}`).checked = config.providers?.[id] !== false;
+    const provider = aiData.providers.find(item => item.id === id);
+    const status = !config.enabled ? 'Desligado' : provider?.status === 'ready' ? 'Conectado' : provider?.status === 'signin' ? 'Entre na conta pelo aplicativo' : provider?.status === 'unsupported' ? 'Instale o Antigravity CLI (agy) para consultar o uso' : provider?.status === 'stale' ? 'Última leitura salva · tentando atualizar' : provider?.status === 'install' ? 'Aplicativo não encontrado' : provider?.status === 'open' ? 'Abra o Antigravity ou instale o CLI (agy)' : provider?.status === 'loading' ? 'Consultando limites…' : 'Sem leitura disponível';
+    $(`ai-status-${id}`).textContent = t(status);
+  }
+  $('ai-reset-position').disabled = !config.enabled || config.mode === 'integrated' && !['dock', 'bar'].includes(settings.layout);
+}
+
 const COLUMN_MIN = 400;
-const TABS = ['sistema', 'captura', 'conteudo', 'atalhos', 'aparencia'];
+const TABS = ['sistema', 'captura', 'conteudo', 'atalhos', 'aparencia', 'ias'];
 const sections = [...document.querySelectorAll('main > section')];
 let activeTab = readTab();
 let layoutKey = '';
@@ -740,6 +798,20 @@ function scheduleLayout() {
 }
 
 function bind() {
+  $('ai-enabled').addEventListener('change', event => save({ aiUsage: { enabled: event.target.checked } }));
+  $('ai-mode').addEventListener('click', event => {
+    const button = event.target.closest('button');
+    if (button) save({ aiUsage: { mode: button.dataset.value } });
+  });
+  for (const [id, field] of [['ai-style', 'style'], ['ai-measure', 'measure'], ['ai-bars', 'barLayout'], ['ai-edge', 'edge']]) $(id).addEventListener('click', event => {
+    const button = event.target.closest('button');
+    if (button) save({ aiUsage: { [field]: button.dataset.value } });
+  });
+  $('ai-refresh').addEventListener('click', async event => {
+    event.target.disabled = true;
+    try { aiData = await window.hud.refreshAiUsage(); renderAiUsage(); updatePreview(); } finally { event.target.disabled = false; }
+  });
+  $('ai-reset-position').addEventListener('click', () => window.hud.resetAiPosition());
   initPreview();
   for (const input of document.querySelectorAll('input[id], select[id]')) {
     const label = input.closest('.field')?.querySelector('.label');
@@ -874,6 +946,7 @@ async function init() {
   appState = await window.hud.getState();
   sensors = await window.hud.lastSensors();
   previewWeather = await window.hud.lastWeather();
+  aiData = await window.hud.lastAiUsage?.() || { providers: [] };
   bind();
   i18n.setLang(settings.language);
   i18n.apply();
@@ -908,6 +981,8 @@ async function init() {
     }
   });
   window.hud.onWeather((data) => { previewWeather = data; updatePreview(); });
+  window.hud.onAiUsage?.(data => { aiData = data; renderAiUsage(); updatePreview(); scheduleLayout(); });
+  window.hud.onSettingsTab?.(setTab);
   document.addEventListener('visibilitychange', async () => {
     if (document.visibilityState === 'hidden') return;
     [sensors, appState, previewWeather] = await Promise.all([window.hud.lastSensors(), window.hud.getState(), window.hud.lastWeather()]);

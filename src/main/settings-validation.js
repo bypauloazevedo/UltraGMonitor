@@ -55,10 +55,19 @@ function sanitize(patch) {
       else if (plain(value) && string(value.name) && clamp(value.latitude, -90, 90) === value.latitude && clamp(value.longitude, -180, 180) === value.longitude && Number.isFinite(value.latitude) && Number.isFinite(value.longitude)) {
         next.city = { name: value.name, latitude: value.latitude, longitude: value.longitude, admin1: string(value.admin1) ? value.admin1 : '', country: string(value.country) ? value.country : '' };
       }
-    } else if (['position', 'dock', 'settingsBounds', 'historyBounds'].includes(key)) {
+    } else if (key === 'aiUsage' && plain(value)) {
+      next.aiUsage = {};
+      if (typeof value.enabled === 'boolean') next.aiUsage.enabled = value.enabled;
+      if (['separate', 'integrated', 'lateral'].includes(value.mode)) next.aiUsage.mode = value.mode;
+      if (['left', 'right'].includes(value.edge)) next.aiUsage.edge = value.edge;
+      if (['full', 'compact', 'mini'].includes(value.style)) next.aiUsage.style = value.style;
+      if (['used', 'remaining'].includes(value.measure)) next.aiUsage.measure = value.measure;
+      if (['stacked', 'side'].includes(value.barLayout)) next.aiUsage.barLayout = value.barLayout;
+      if (plain(value.providers)) next.aiUsage.providers = Object.fromEntries(Object.entries(value.providers).filter(([id, enabled]) => ['codex', 'claude', 'antigravity'].includes(id) && typeof enabled === 'boolean'));
+    } else if (['position', 'dock', 'settingsBounds', 'historyBounds', 'aiUsageBounds', 'aiLateralBounds'].includes(key)) {
       if (value === null) { next[key] = null; continue; }
       if (!plain(value)) continue;
-      const windowBounds = key === 'settingsBounds' || key === 'historyBounds';
+      const windowBounds = ['settingsBounds', 'historyBounds', 'aiUsageBounds', 'aiLateralBounds'].includes(key);
       const fields = windowBounds ? ['x', 'y', 'width', 'height'] : key === 'dock' ? ['displayId', 'offsetX'] : ['displayId', 'offsetX', 'offsetY'];
       if (!fields.every((name) => Number.isFinite(value[name]))) continue;
       const item = Object.fromEntries(fields.map((name) => [name, Math.round(value[name])]));
@@ -68,7 +77,8 @@ function sanitize(patch) {
         item.offsetX = Math.max(0, item.offsetX); item.offsetY = Math.max(0, item.offsetY);
       }
       if (windowBounds) {
-        item.width = Math.max(key === 'historyBounds' ? 460 : 420, Math.min(10000, item.width)); item.height = Math.max(key === 'historyBounds' ? 360 : 520, Math.min(10000, item.height));
+        const ai = key === 'aiUsageBounds' || key === 'aiLateralBounds';
+        item.width = Math.max(key === 'aiLateralBounds' ? 64 : ai ? 200 : key === 'historyBounds' ? 460 : 420, Math.min(10000, item.width)); item.height = Math.max(ai ? 80 : key === 'historyBounds' ? 360 : 520, Math.min(10000, item.height));
       }
       next[key] = item;
     }

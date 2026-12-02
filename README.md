@@ -86,6 +86,41 @@ Se você também vive entre o código e o jogo, ou só quer entender de verdade 
 - Relógio com ou sem segundos, em 24h ou AM/PM, com dia da semana e data no idioma escolhido.
 - Clima da sua cidade: temperatura atual, se está chovendo, chance de chuva no dia e a máxima e a mínima. Os dados vêm do [Open-Meteo](https://open-meteo.com/), sem cadastro e sem chave.
 
+### Uso das IAs (em desenvolvimento)
+
+Disponível no código em desenvolvimento; ainda não faz parte do instalador publicado da versão 0.7.1.
+
+Na aba **Configurações > Uso das IAs**, ligue **Mostrar uso das IAs** e escolha quais serviços acompanhar: **Codex**, **Claude** e **Antigravity**.
+
+- **Painel separado:** janela com posição própria e largura ajustável, sem mudar o estilo nem a posição do monitoramento. A altura acompanha automaticamente as cotas visíveis.
+- **Junto dos sensores:** seção integrada ao **Card** e ao **Compacto**, mantendo as barrinhas dos sensores. Quando faltar espaço, role dentro da seção das IAs para alcançar as outras cotas.
+- **Lateral:** fica recolhida numa faixa de **4 pixels** na borda esquerda ou direita, sem fundo preto ao lado. Passe o mouse sobre a borda para revelar a barra imediatamente, mesmo com outro aplicativo em foco. Ela mostra logos dos aplicativos e círculos separados por período; passe sobre uma IA para abrir seus detalhes, alinhados ao topo da barra. Ao voltar dos detalhes para a engrenagem, fica só a lateral. Ao tirar o mouse dos dois, o card fecha e a barra recolhe mesmo depois de clicar em um botão. Clique ou Enter leva o teclado aos detalhes; Escape recolhe quando o painel está com foco. A engrenagem continua acessível na barra aberta. Arraste pela alça para mudar a altura ou levar a outra tela; a posição do painel normal fica guardada separadamente. O modo lateral mantém círculos na barra e mostra os detalhes completos ao expandir.
+- **Barra** e **Dock** sempre usam o painel separado.
+
+O uso das IAs tem três estilos: **Completo**, com barras e tempo para renovar; **Compacto**, com barras menores e menos detalhes; e **Mini**, com gráficos circulares separados para **5 horas** e **semanal**, cada um com seu percentual. Passe o mouse sobre uma cota para ver quando ela renova.
+
+As barras ficam **uma embaixo da outra** por padrão. Em **Posição das barras**, você pode escolher **Lado a lado** para os estilos Completo e Compacto. O nome do serviço e o grupo usam a largura do painel, sem uma coluna estreita para o texto. O painel separado tem uma linha no topo com **Uso das IAs**, o botão **Consumido/Disponível** e a engrenagem, sem nome do programa nem rodapé de atualização. Arraste pelo título para mover a janela. A engrenagem abre direto a aba **Uso das IAs**; **Ver outros limites** expande o painel para mostrar as outras cotas.
+
+As cotas usam cores diferentes: **Codex em verde**, **Claude em laranja** e **Gemini em azul**, nas barras, círculos e rótulos, inclusive com consumo zero. Dentro do Antigravity, o grupo compartilhado **Claude and GPT models** fica laranja e continua como uma cota conjunta. Acima de **80% consumido**, a porcentagem fica em negrito e amarela, junto com o fundo da barra ou do círculo; acima de **90%**, ficam vermelhos. O preenchimento mantém a cor do serviço. Os alertas seguem o consumo mesmo no modo Disponível e não aparecem em leituras ausentes ou vencidas.
+
+Em **Valor mostrado**, escolha **Consumido** (padrão) ou **Disponível**, que mostra 100 menos o percentual usado. Essa escolha vale para os três estilos: com 40% consumido, o modo Disponível mostra 60%.
+
+Você também pode dar **duplo clique no botão Consumido ou Disponível**, no topo das cotas, para alternar entre os dois. Um clique simples do mouse mantém o modo atual. A escolha fica salva e sincronizada com as configurações; com o botão focado, Enter ou Espaço também alternam.
+
+Os limites de **5 horas** e **semanal** ficam visíveis quando o serviço os informa. **Ver outros limites** abre a visão completa, incluindo cotas por modelo, como Fable. Cada percentual pertence à sua cota; eles não são somados. Leituras ausentes ou vencidas não viram consumo zero.
+
+Serviços sem conta conectada ou sem leitura de cotas ficam ocultos no painel; o estado da conexão e as opções de login continuam na aba **Uso das IAs**. Se nenhum serviço tiver uma cota válida, a janela de IA fica escondida.
+
+As conexões usam as sessões locais dos aplicativos:
+
+- **Codex:** precisa estar instalado e com a conta conectada. A instalação pela Microsoft Store é localizada pelo registro do pacote, inclusive quando WindowsApps não permite listar as pastas; atualizações renovam o caminho automaticamente. A consulta usa o `app-server` local e mostra apenas os limites retornados; uma conta pode informar só a cota semanal. **Entrar** aproveita o login existente ou inicia a entrada quando necessário.
+- **Claude:** precisa do **Claude Code** instalado e com login local. O botão **Entrar**, disponível para Codex e Claude, inicia o login da ferramenta pelo navegador, sem enviar prompts. Se o login não abrir, conclua `codex login` ou `claude auth login` no terminal e use **Atualizar limites**.
+- **Antigravity:** a leitura usa o CLI oficial **agy**, instalado e conectado à conta. Instale pela [página do Antigravity](https://antigravity.google/docs/getting-started?tab=cli) e use **Atualizar limites**. O programa executa apenas `agy --print /usage --output-format json`, sem enviar mensagens para modelos, e recebe as cotas da própria ferramenta. A leitura foi validada com o agy 1.5.20 no Windows, que reconheceu a sessão já conectada do aplicativo neste PC. As cotas de **Gemini Models** ficam no resumo; **Ver outros limites** também mostra **Claude and GPT models** e outros grupos retornados, separados. Em versões antigas que disponibilizam a consulta, o servidor local continua como alternativa quando o CLI não está instalado.
+
+A consulta atualiza os metadados de uso em segundo plano. Não é preciso comprar créditos de API para mostrar as cotas da conta.
+
+A leitura automática é feita a cada **2 minutos** enquanto a função está ligada. **Atualizar limites**, nas configurações, também permite consultar antes, com intervalo mínimo de **30 segundos** entre consultas. Se uma consulta já estiver em andamento, os pedidos usam essa mesma consulta.
+
 ### Quatro estilos
 
 ![Estilos Card, Compacto, Barra e Dock](docs/images/estilos.png)
@@ -231,8 +266,9 @@ Dentro da captura:
 
 ## Privacidade
 
-- Sem conta, sem anúncio e sem telemetria.
-- O app só se conecta a dois lugares: o Open-Meteo, pra buscar a cidade e o clima, e o GitHub, uma vez por dia, pra ver se saiu versão nova (dá pra desligar na aba Sistema).
+- Sem conta no UltraGMonitor, sem anúncio e sem telemetria.
+- O clima usa o Open-Meteo. A busca por versão nova consulta o GitHub uma vez por dia e pode ser desligada na aba Sistema.
+- Ao ligar **Uso das IAs**, o app também consulta os limites dos serviços selecionados usando as sessões locais. Não envia prompts, não salva credenciais no UltraGMonitor e não repassa tokens para as telas.
 - Prints e vídeos ficam só no seu computador.
 - A extração de texto roda no próprio computador, com os arquivos de reconhecimento incluídos no app. Nenhuma imagem ou texto é enviado pra um servidor.
 - As configurações ficam num arquivo local, na pasta de dados do app (`%APPDATA%\UltraGMonitor`).
@@ -284,7 +320,15 @@ O ajudante do atalho de captura é compilado com `npm run build:keyboard`, inclu
 
 No Windows, `npm run atalho:teste` cria **UltraGMonitor (Teste)** no menu Iniciar. O executável abre o Electron diretamente nesta pasta do projeto: depois de salvar alterações no app, feche e abra pelo atalho para carregar o código novo, sem gerar outro instalador. Se mudar a pasta do projeto, rode o comando de novo. Alterações no ajudante em C# ainda precisam de `npm run build:sensor`.
 
-`npm test` verifica os caminhos de sensores, permissões, RAM, captura, gravação e recuperação das configurações. `npm run test:ui` verifica as telas e grava um vídeo de teste com pausa, retomada e reprodução, sem abrir janelas visíveis. Os testes que abrem configurações e captura na área de trabalho só rodam na automação ou quando habilitados com `npm run test:ui -- --com-janelas`; não use essa opção durante jogos ou outras atividades. No Linux sem ambiente gráfico, use `xvfb-run -a npm run test:ui`.
+`npm test` verifica os caminhos de sensores, permissões, RAM, captura, gravação, cotas das IAs e recuperação das configurações. `npm run test:ui` verifica as telas e grava um vídeo de teste com pausa, retomada e reprodução, sem abrir janelas visíveis. Os testes que abrem configurações e captura na área de trabalho só rodam na automação ou quando habilitados com `npm run test:ui -- --com-janelas`; não use essa opção durante jogos ou outras atividades. No Linux sem ambiente gráfico, use `xvfb-run -a npm run test:ui`.
+
+Para testar **Uso das IAs** manualmente, abra o app pelo código ou pelo atalho de teste:
+
+1. Ligue o recurso na aba **Uso das IAs**, selecione os serviços, confira o estado da conexão e use **Atualizar limites**. Serviços sem cotas devem continuar só na configuração; sem nenhuma cota válida, o painel fica escondido.
+2. Alterne entre **Painel separado** e **Junto dos sensores** e confira **Completo**, **Compacto** e **Mini**. Troque **Consumido** por **Disponível** e confira os percentuais. Abra **Ver outros limites** quando disponível e teste a rolagem num Card ou Compacto pequeno.
+3. No painel separado, ajuste a largura e a posição e reabra o app para conferir se foram mantidas. A altura deve acompanhar as cotas visíveis, inclusive ao abrir e fechar os outros limites.
+
+A leitura real do Codex foi validada pelo `app-server` numa conta que informou somente a cota semanal; os testes de interface usam dados de teste para conferir também os demais limites e estados.
 
 No Linux, basta o Node.js: rode `npm install` e `npm start`. Lá os sensores são lidos direto pelo app, sem o ajudante em C#.
 

@@ -14,6 +14,15 @@
   color-scheme: dark;
 }
 
+.ai-provider-setting { display: flex; align-items: center; gap: 12px; }
+.ai-provider-setting > .switch-row { flex: 1; min-width: 0; }
+.ai-provider-setting .btn { flex: none; }
+#ai-feedback:empty { display: none; }
+.ai-preview-stage { margin-top: 18px; padding: 16px; border-radius: 12px; background: #0d1018; --text: #eef2f7; --muted: #a6b2c5; --line: rgba(255,255,255,.08); color: var(--muted); }
+#ai-live-preview.ai-style-full { max-width: 340px; }
+#ai-live-preview.ai-style-compact { max-width: 300px; }
+#ai-live-preview.ai-style-mini { max-width: 220px; }
+
 @media (prefers-color-scheme: light) {
   :root {
     --bg: #eef1f5;

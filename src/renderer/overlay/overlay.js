@@ -30,6 +30,8 @@ let fpsHideTimer = 0;
 let appState = {};
 let healthSignature = '';
 let clockTimer = null;
+let aiData = { providers: [] };
+let aiView = null;
 const alertStates = new Map();
 
 function sustainedAlert(key, candidate) {
@@ -279,6 +281,10 @@ function syncToolbar() {
 }
 
 function reportHandle() {
+  window.hud.setAiRegions?.([...root.querySelectorAll('.ai-usage')].filter(el => el.getClientRects().length).map(el => {
+    const rect = el.getBoundingClientRect();
+    return { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
+  }));
   const el = root.querySelector('.handle');
   if (!el) {
     window.hud.setHandleRect(null);
@@ -288,14 +294,30 @@ function reportHandle() {
   window.hud.setHandleRect({ x: r.left, y: r.top, width: r.width, height: r.height });
 }
 
+function fitAiUsage() {
+  const block = root.querySelector('.ai-usage');
+  if (!block) return;
+  const otherHeight = root.getBoundingClientRect().height - block.getBoundingClientRect().height;
+  const height = Math.max(70, Math.floor((dock.workAreaHeight || 900) - 40 - otherHeight));
+  if (block.style.maxHeight !== `${height}px`) block.style.maxHeight = `${height}px`;
+}
+
 function build() {
   const bg = settings.background || {};
-  const key = JSON.stringify([settings.language, settings.layout, cardLayout(), compactLayout(), settings.modules, settings.fpsEnabled, fpsLive, settings.showSeconds, settings.clock24h, !!settings.city, settings.locked, anchor(), bg.file, dock.light, hwMode()]);
+  const key = JSON.stringify([settings.language, settings.layout, cardLayout(), compactLayout(), settings.modules, settings.fpsEnabled, fpsLive, settings.showSeconds, settings.clock24h, !!settings.city, settings.locked, anchor(), bg.file, dock.light, hwMode(), settings.aiUsage?.enabled, settings.aiUsage?.mode]);
   if (key === structureKey) return;
   structureKey = key;
   lastIcon = '';
   if (isDock()) root.innerHTML = buildDock();
   else root.innerHTML = settings.layout === 'card' ? buildCard() : buildMini();
+  aiView = null;
+  if (settings.aiUsage?.enabled && settings.aiUsage.mode === 'integrated' && ['card', 'compact'].includes(settings.layout)) {
+    const block = document.createElement('div');
+    block.className = 'ai-usage';
+    root.querySelector('.surface').appendChild(block);
+    aiView = window.HudAiUsage.mount(block, { id: 'integrated-ai', config: settings.aiUsage, onResize: () => requestAnimationFrame(reportHandle) });
+    aiView.render(aiData);
+  }
   root.classList.remove('gutter-t', 'gutter-b');
   root.classList.toggle('menu-t', anchor().y === 't');
   if (!isDock()) {
@@ -317,7 +339,7 @@ function build() {
   updateClock();
   updateWeather();
   updateSensors();
-  requestAnimationFrame(reportHandle);
+  requestAnimationFrame(() => { fitAiUsage(); reportHandle(); });
 }
 
 function hasFpsValue() {
@@ -590,6 +612,7 @@ function scheduleClock() {
   const now = Date.now();
   clockTimer = setTimeout(() => {
     updateClock();
+    aiView?.refresh();
     const health = window.HudSensorState.reading(sensors, appState.sensor, settings);
     if (health !== healthSignature) {
       healthSignature = health;
@@ -711,6 +734,7 @@ root.addEventListener('click', (event) => {
 });
 
 new ResizeObserver(() => {
+  fitAiUsage();
   const rect = root.getBoundingClientRect();
   const surface = root.querySelector('.surface')?.getBoundingClientRect();
   window.hud.resize(rect.width, rect.height, surface ? { x: surface.left - rect.left, y: surface.top - rect.top, width: surface.width, height: surface.height } : null);
@@ -723,6 +747,7 @@ async function init() {
   sensors = await window.hud.lastSensors();
   fpsLive = hasFpsValue();
   weather = await window.hud.lastWeather();
+  aiData = await window.hud.lastAiUsage?.() || { providers: [] };
   dock = { ...dock, ...(await window.hud.dockInfo()) };
   applyTheme();
   build();
@@ -732,6 +757,7 @@ async function init() {
     settings = next;
     applyTheme();
     build();
+    aiView?.configure(next.aiUsage);
     syncToolbar();
     updateSensors();
   });
@@ -754,12 +780,18 @@ async function init() {
     dock = { ...dock, ...info };
     applyTheme();
     build();
+    fitAiUsage();
   });
   window.hud.onPeek((on) => {
     document.body.classList.toggle('peek', !!on);
   });
   window.hud.onHandle((on) => {
     document.body.classList.toggle('handle-on', !!on);
+  });
+  window.hud.onAiUsage?.((data) => {
+    aiData = data;
+    aiView?.render(data);
+    requestAnimationFrame(reportHandle);
   });
 }
 

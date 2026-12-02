@@ -17,6 +17,7 @@ window.HudIcons = (() => {
   };
 
   const ui = {
+    clock: svg('<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>'),
     cpu: svg('<rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2"/>'),
     gpu: svg('<rect x="2" y="6" width="20" height="11" rx="2"/><circle cx="9" cy="11.5" r="2.75"/><path d="M15 9.5h3.5M15 13.5h3.5M6 17v3M10 17v3M14 17v3"/>'),
     ram: svg('<path d="M6 19v-3M10 19v-3M14 19v-3M18 19v-3M8 11V9M12 11V9M16 11V9M2 15h20"/><path d="M2 7a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v1.1a2 2 0 0 0 0 3.84V17a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-5.06a2 2 0 0 0 0-3.84Z"/>'),

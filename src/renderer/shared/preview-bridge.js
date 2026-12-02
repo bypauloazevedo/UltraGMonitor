@@ -19,7 +19,7 @@ if (new URLSearchParams(location.search).has('preview') && window.parent !== win
     if (wasActive !== active) document.dispatchEvent(new Event('visibilitychange'));
     if (!active) return;
     ready(snapshot);
-    for (const [name, payload] of [['settings', snapshot.settings], ['sensors', snapshot.sensors], ['state', snapshot.state], ['weather', snapshot.weather]]) {
+    for (const [name, payload] of [['settings', snapshot.settings], ['sensors', snapshot.sensors], ['state', snapshot.state], ['weather', snapshot.weather], ['ai:usage', snapshot.aiUsage || { providers: [] }]]) {
       for (const callback of listeners.get(name) || []) callback(payload);
     }
   });
@@ -35,6 +35,7 @@ if (new URLSearchParams(location.search).has('preview') && window.parent !== win
       window.parent.postMessage({ type: 'preview:size', width, height }, '*');
     },
     setHandleRect: () => {}, setSettings: () => {}, openSettings: () => {}, restartSensors: () => {},
+    lastAiUsage: () => request('aiUsage').then(value => value || { providers: [] }), onAiUsage: subscribe('ai:usage'), setAiRegions: () => {},
     onSettings: subscribe('settings'), onSensors: subscribe('sensors'), onState: subscribe('state'), onWeather: subscribe('weather'),
     onDock: subscribe('dock'), onPeek: subscribe('peek'), onHandle: subscribe('handle'),
   };

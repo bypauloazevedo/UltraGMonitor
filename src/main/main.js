@@ -17,6 +17,8 @@ const { Updates, upgradeWithWinget } = require('./updates');
 const { History } = require('./history');
 const { Ocr } = require('./ocr');
 const { configureDevData } = require('./dev-data');
+const { AiUsage } = require('./ai-usage');
+const { AiPanel } = require('./ai-panel');
 const i18n = require('../renderer/shared/i18n');
 const { t } = i18n;
 
@@ -53,6 +55,8 @@ let updateNotice = null;
 let updating = false;
 let history = null;
 let ocr = null;
+let aiUsage = null;
+let aiPanel = null;
 
 function toggleRecording() {
   if (recorder.active) recorder.stop();
@@ -213,15 +217,17 @@ function applySettings(patch) {
   }
   if (patch.startWithWindows !== undefined && patch.startWithWindows !== before.startWithWindows) setStartWithWindows(!!next.startWithWindows);
   if (patch.updateCheck === true && before.updateCheck === false) updates.check();
+  if (patch.aiUsage !== undefined && (next.aiUsage.enabled !== before.aiUsage?.enabled || JSON.stringify(next.aiUsage.providers) !== JSON.stringify(before.aiUsage?.providers))) aiUsage?.configure();
+  if (patch.aiUsage !== undefined || patch.layout !== undefined || patch.hidden !== undefined) aiPanel?.refreshVisibility();
   broadcast('settings', next);
   refreshTray();
   return next;
 }
 
-function openSettings() {
+function openSettings(tab) {
   if (capture && capture.busy) capture.close();
   if (settingsWin && !settingsWin.isDestroyed()) {
-    settingsWin.emit('settings:present');
+    settingsWin.emit('settings:present', tab === 'ias' ? tab : undefined);
     return;
   }
   const saved = savedSettingsBounds();
@@ -249,8 +255,10 @@ function openSettings() {
   let loaded = false;
   let initialized = false;
   let presentTimer = null;
+  let requestedTab = tab === 'ias' ? tab : null;
   const present = () => {
     if (!loaded || !initialized || win.isDestroyed()) return;
+    if (requestedTab) { win.webContents.send('settings:tab', requestedTab); requestedTab = null; }
     if (win.isMinimized()) win.restore();
     win.show();
     win.focus();
@@ -267,7 +275,7 @@ function openSettings() {
     win.destroy();
     dialog.showErrorBox(t('Configurações indisponíveis'), t('Não deu pra carregar as configurações. Tente abrir de novo.'));
   }, 10000);
-  win.on('settings:present', present);
+  win.on('settings:present', nextTab => { if (nextTab === 'ias') requestedTab = nextTab; present(); });
   win.once('settings:ready', () => {
     initialized = true;
     present();
@@ -464,6 +472,25 @@ function registerIpc() {
   ipcMain.handle('state:get', () => state());
   ipcMain.handle('sensors:last', () => lastSensors);
   ipcMain.handle('weather:last', () => weather.last);
+  ipcMain.handle('ai:last', () => aiUsage?.last || { providers: [] });
+  ipcMain.handle('ai:refresh', () => aiUsage?.refresh() || { providers: [] });
+  ipcMain.handle('ai:connect', async (_e, provider) => {
+    if (!['codex', 'claude'].includes(provider)) return false;
+    const { connect } = require('./ai-providers');
+    const ok = await connect(provider);
+    if (ok) await aiUsage?.refresh(true);
+    return ok;
+  });
+  ipcMain.handle('ai:reset-position', () => { settings.update({ [settings.get().aiUsage.mode === 'lateral' ? 'aiLateralBounds' : 'aiUsageBounds']: null }); aiPanel?.place(true); });
+  ipcMain.on('ai:expand', (e, value) => {
+    if (!aiPanel?.owns(e.sender) || !value || typeof value.open !== 'boolean' || value.provider && !['codex', 'claude', 'antigravity'].includes(value.provider)) return;
+    aiPanel.setExpanded({ open: value.open, provider: value.provider, focus: value.focus === true, immediate: value.immediate === true });
+  });
+  ipcMain.on('ai:hover', (e, active) => { if (aiPanel?.owns(e.sender) && typeof active === 'boolean') aiPanel.setHovered(e.sender, active); });
+  ipcMain.on('ai:regions', (e, rects) => {
+    if (e.sender !== overlay?.win?.webContents || !Array.isArray(rects)) return;
+    overlay.aiRects = rects.slice(0, 40).filter(rect => ['x', 'y', 'width', 'height'].every(key => Number.isFinite(rect?.[key])) && rect.width > 0 && rect.height > 0);
+  });
   ipcMain.handle('weather:search', (_e, q) => searchCity(q).catch(() => []));
   ipcMain.handle('weather:refresh', () => weather.refresh());
   ipcMain.handle('sensors:restart', (_e, elevated) => startSensors(!!elevated));
@@ -491,7 +518,7 @@ function registerIpc() {
     if (folders.KEYS[kind]) history.openFolder(kind);
   });
   ipcMain.on('history:close', () => history.hide());
-  ipcMain.handle('open:settings', () => openSettings());
+  ipcMain.handle('open:settings', (_e, tab) => openSettings(tab));
   ipcMain.on('settings:ready', (e) => {
     if (settingsWin && !settingsWin.isDestroyed() && e.sender === settingsWin.webContents) settingsWin.emit('settings:ready');
   });
@@ -553,6 +580,7 @@ function registerIpc() {
   });
   ipcMain.on('overlay:resize', (e, size) => {
     if (e.sender === overlay.win?.webContents && size && Number.isFinite(size.width) && Number.isFinite(size.height)) overlay.resize(size.width, size.height, size.surface);
+    else if (aiPanel?.owns(e.sender) && size && Number.isFinite(size.height) && size.height >= 0 && size.height <= 20000) aiPanel.resizeContent(size.height, e.sender);
   });
 }
 
@@ -608,11 +636,17 @@ app.whenReady().then(() => {
   overlay = new Overlay(settings, { onLayout: applySettings });
   overlay.dockExtra = { light: taskbarIsLight() };
   overlay.create();
+  aiPanel = new AiPanel(settings, () => !!recorder?.active);
+  aiUsage = new AiUsage(() => settings.get());
+  aiUsage.on('update', data => broadcast('ai:usage', data));
+  aiPanel.refreshVisibility();
+  aiUsage.configure();
   toast = new Toast();
   recorder = new Recorder({
     toast,
     onChange: (state) => {
       if (overlay.win && !overlay.win.isDestroyed()) overlay.win.setContentProtection(state.active);
+      aiPanel.setContentProtection(state.active);
       refreshTray();
     },
   });
@@ -620,8 +654,8 @@ app.whenReady().then(() => {
     sensors,
     toast,
     getSettings: () => settings.get(),
-    beforeShot: () => overlay.setCapturing(true),
-    afterShot: () => overlay.setCapturing(false),
+    beforeShot: () => { overlay.setCapturing(true); aiPanel.setCapturing(true); },
+    afterShot: () => { overlay.setCapturing(false); aiPanel.setCapturing(false); },
     onClose: () => { if (ocr) ocr.cancel(); },
   });
   if (IS_WIN) {
@@ -671,5 +705,7 @@ app.on('will-quit', () => {
   if (weather) weather.stop();
   if (updates) updates.stop();
   if (ocr) ocr.cancel();
+  if (aiUsage) aiUsage.stop();
+  if (aiPanel) aiPanel.stop();
   settings.flush();
 });
