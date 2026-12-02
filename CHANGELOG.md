@@ -2,6 +2,13 @@
 
 ## Em desenvolvimento
 
+- Lateral das IAs só abre com o mouse parado na borda por cerca de 0,25 s, sem abrir ao usar a barra de rolagem de uma janela maximizada. Com a lateral recolhida, a checagem do mouse fica mais espaçada (100 ms em vez de 40 ms).
+- Lateral das IAs sai de cena quando um jogo ou vídeo ocupa a tela inteira no mesmo monitor e volta recolhida ao sair da tela cheia.
+- Consultas automáticas das IAs pausam com a tela bloqueada, o PC em suspensão ou o widget escondido, e fazem uma leitura nova ao voltar.
+- Sessão vencida do Claude Code aparece como "Sessão vencida · abra o Claude Code para renovar", sem enviar o token vencido e sem parecer conta desconectada.
+- Botão Consumido/Disponível alterna com um clique simples. O segundo clique de um duplo clique é ignorado.
+- Previsão de fim da cota: quando o ritmo atual esgota a cota de 5 horas ou semanal antes da renovação, aparece "Neste ritmo, acaba às…".
+- O Codex recebe a versão real do app, e os testes de leitura do Codex e da lateral passam também no Linux.
 - O card de detalhes das IAs fecha ao retirar o mouse, inclusive após clicar nos controles. A lateral recolhida mostra uma faixa de 4 pixels na cor de destaque.
 - Corrigida a abertura do card de consumo ao passar o mouse sobre uma IA na lateral. O card informa sua altura mesmo enquanto está escondido e reaparece ao voltar com o mouse.
 - No modo Lateral, os detalhes mostram o nome e o logo da IA no topo, a cota do período e o tempo até a renovação. Quando uma consulta falha, um relógio no logo indica a leitura salva e os detalhes mostram o horário da última consulta bem-sucedida.

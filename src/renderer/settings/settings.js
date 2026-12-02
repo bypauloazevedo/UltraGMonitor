@@ -645,7 +645,7 @@ function renderAiUsage() {
   for (const id of ['codex', 'claude', 'antigravity']) {
     $(`ai-provider-${id}`).checked = config.providers?.[id] !== false;
     const provider = aiData.providers.find(item => item.id === id);
-    const status = !config.enabled ? 'Desligado' : provider?.status === 'ready' ? 'Conectado' : provider?.status === 'signin' ? 'Entre na conta pelo aplicativo' : provider?.status === 'unsupported' ? 'Instale o Antigravity CLI (agy) para consultar o uso' : provider?.status === 'stale' ? 'Última leitura salva · tentando atualizar' : provider?.status === 'install' ? 'Aplicativo não encontrado' : provider?.status === 'open' ? 'Abra o Antigravity ou instale o CLI (agy)' : provider?.status === 'loading' ? 'Consultando limites…' : 'Sem leitura disponível';
+    const status = !config.enabled ? 'Desligado' : provider?.status === 'ready' ? 'Conectado' : provider?.status === 'signin' ? 'Entre na conta pelo aplicativo' : provider?.status === 'expired' ? 'Sessão vencida · abra o Claude Code para renovar' : provider?.status === 'unsupported' ? 'Instale o Antigravity CLI (agy) para consultar o uso' : provider?.status === 'stale' ? 'Última leitura salva · tentando atualizar' : provider?.status === 'install' ? 'Aplicativo não encontrado' : provider?.status === 'open' ? 'Abra o Antigravity ou instale o CLI (agy)' : provider?.status === 'loading' ? 'Consultando limites…' : 'Sem leitura disponível';
     $(`ai-status-${id}`).textContent = t(status);
   }
   $('ai-reset-position').disabled = !config.enabled || config.mode === 'integrated' && !['dock', 'bar'].includes(settings.layout);

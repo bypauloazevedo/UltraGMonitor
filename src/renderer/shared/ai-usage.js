@@ -16,6 +16,29 @@
     return duration ? `${t('Renova em')} ${duration}` : t(until ? 'Aguardando nova leitura…' : 'Renovação não informada');
   }
 
+  const WINDOW_MS = { session: 5 * 3600000, weekly: 7 * 86400000 };
+
+  // Projeção linear do consumo desde o início da janela. Só aparece quando, no ritmo atual,
+  // a cota acaba antes da renovação, e espera 10% da janela para não reagir a picos iniciais.
+  function forecast(limit, used, now) {
+    const duration = WINDOW_MS[limit.kind];
+    if (!duration || used === null || used < 5 || used >= 100 || !limit.resetsAt || limit.resetsAt <= now) return null;
+    const elapsed = now - (limit.resetsAt - duration);
+    if (elapsed < duration * 0.1 || elapsed > duration) return null;
+    const endsAt = now + (100 - used) * elapsed / used;
+    return endsAt < limit.resetsAt ? endsAt : null;
+  }
+
+  function forecastText(endsAt, now) {
+    if (!endsAt) return '';
+    const locale = root.HudI18n?.locale?.() || 'pt-BR';
+    const date = new Date(endsAt);
+    const hour = date.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
+    if (date.toDateString() === new Date(now).toDateString()) return t('Neste ritmo, acaba às {hora}').replace('{hora}', hour);
+    const day = date.toLocaleDateString(locale, { weekday: 'short' });
+    return t('Neste ritmo, acaba {dia} às {hora}').replace('{dia}', day).replace('{hora}', hour);
+  }
+
   function providerLogo(provider) {
     if (!['codex', 'claude', 'antigravity'].includes(provider.id)) return '';
     return `<img src="../shared/provider-icons/${provider.id}.png" alt="" width="20" height="20">`;
@@ -55,7 +78,8 @@
       const displayTitle = grouped ? t(limit.label) : title;
       const measure = t(config.measure === 'remaining' ? 'Disponível' : 'Consumido');
       const caption = value === null ? '—' : `${value}%`;
-      const description = [`${provider.name} · ${title} · ${caption} ${measure}`, alert].filter(Boolean).join(' · ');
+      const ending = expired ? '' : forecastText(forecast(limit, used, now), now);
+      const description = [`${provider.name} · ${title} · ${caption} ${measure}`, alert, ending].filter(Boolean).join(' · ');
       const tone = provider.id === 'codex' ? 'codex' : provider.id === 'claude' ? 'claude' : provider.id === 'antigravity' ? /claude|anthropic/i.test(limit.group) ? 'claude' : /gpt|openai/i.test(limit.group) ? 'codex' : 'gemini' : '';
       if (primary && config.style === 'mini') {
         const reading = value === null ? '—' : `${value}<small>%</small>`;
@@ -77,11 +101,12 @@
         : `<div class="ai-limit-label"><span>${escape(displayTitle)}</span><span class="ai-value num">${caption}</span></div>`;
       const duration = inDetail && resetDuration(limit.resetsAt, now);
       const renewal = duration ? `${escape(t('Renova em'))} <b>${escape(duration)}</b>` : escape(reset);
-      const tooltip = options.detail ? '' : ` title="${escape([reset, alert].filter(Boolean).join(' · '))}"`;
+      const tooltip = options.detail ? '' : ` title="${escape([reset, alert, ending].filter(Boolean).join(' · '))}"`;
       return `<div class="ai-limit" data-ai-tone="${tone}" data-ai-level="${level}"${tooltip}>
         ${reading}
         <div class="ai-track" role="progressbar" aria-label="${escape(description)}" aria-valuemin="0" aria-valuemax="100"${value === null ? '' : ` aria-valuenow="${value}"`}><i style="width:${value ?? 0}%"></i></div>
         <div class="ai-reset">${inDetail ? root.HudIcons.ui.clock : ''}<span>${renewal}</span></div>
+        ${ending ? `<div class="ai-forecast">${escape(ending)}</div>` : ''}
       </div>`;
     };
     function render(data = snapshot, force = false) {
@@ -98,7 +123,7 @@
       element.classList.add(`ai-style-${config.style}`);
       element.classList.toggle('ai-bars-side', config.barLayout === 'side');
       const heading = options.detail && providers.length ? providerLogo(providers[0]) + escape(providers[0].name) : escape(t('Uso das IAs'));
-      element.innerHTML = providers.length ? `<div class="ai-title"><span>${heading}</span><div class="ai-title-actions"><button type="button" class="ai-measure-toggle" data-ai-measure aria-pressed="${config.measure === 'remaining'}" aria-label="${escape(t(config.measure === 'remaining' ? 'Alternar para Consumido' : 'Alternar para Disponível'))}" title="${escape(t('Duplo clique para alternar entre Consumido e Disponível'))}">${escape(t(config.measure === 'remaining' ? 'Disponível' : 'Consumido'))}</button>${options.onSettings ? `<button type="button" class="ai-settings" id="ai-settings" data-ai-settings aria-label="${escape(t('Configurações'))}" title="${escape(t('Configurações'))}">${root.HudIcons.ui.gear}</button>` : ''}</div></div>${providers.map((provider, index) => {
+      element.innerHTML = providers.length ? `<div class="ai-title"><span>${heading}</span><div class="ai-title-actions"><button type="button" class="ai-measure-toggle" data-ai-measure aria-pressed="${config.measure === 'remaining'}" aria-label="${escape(t(config.measure === 'remaining' ? 'Alternar para Consumido' : 'Alternar para Disponível'))}" title="${escape(t('Clique para alternar entre Consumido e Disponível'))}">${escape(t(config.measure === 'remaining' ? 'Disponível' : 'Consumido'))}</button>${options.onSettings ? `<button type="button" class="ai-settings" id="ai-settings" data-ai-settings aria-label="${escape(t('Configurações'))}" title="${escape(t('Configurações'))}">${root.HudIcons.ui.gear}</button>` : ''}</div></div>${providers.map((provider, index) => {
         const primary = provider.limits.filter(limit => ['session', 'weekly'].includes(limit.kind)).sort((a, b) => Number(a.kind !== 'session') - Number(b.kind !== 'session'));
         const group = primary.length && primary.every(limit => limit.group === primary[0].group) ? primary[0].group : '';
         const extra = provider.limits.some(limit => !['session', 'weekly'].includes(limit.kind));
@@ -139,7 +164,9 @@
       }
       const measure = event.target.closest('[data-ai-measure]');
       if (measure && element.contains(measure)) {
-        if (event.detail === 0) changeMeasure();
+        // Clique simples alterna. O segundo clique de um duplo clique é ignorado, para que
+        // quem já se acostumou com o duplo clique não troque a leitura duas vezes.
+        if (event.detail <= 1) changeMeasure();
         return;
       }
       const button = event.target.closest('[data-ai-toggle]');
@@ -151,13 +178,7 @@
       element.querySelector(`#${button.getAttribute('aria-controls')}`).hidden = !expanded.has(id);
       options.onResize?.();
     });
-    element.addEventListener('dblclick', event => {
-      const button = event.target.closest('[data-ai-measure]');
-      if (!button || !element.contains(button) || event.button !== 0) return;
-      event.preventDefault();
-      changeMeasure();
-    });
     return { render, refresh: () => render(snapshot), snapshot: () => snapshot, configure: next => { config = { ...config, ...next }; render(snapshot, true); } };
   }
-  root.HudAiUsage = { mount, remaining, visible };
+  root.HudAiUsage = { mount, remaining, visible, forecast };
 })(window);

@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Tray, Menu, Notification, dialog, ipcMain, globalShortcut, nativeImage, nativeTheme, screen, shell } = require('electron');
+const { app, BrowserWindow, Tray, Menu, Notification, dialog, ipcMain, globalShortcut, nativeImage, nativeTheme, powerMonitor, screen, shell } = require('electron');
 const path = require('path');
 const { execFile, execFileSync } = require('child_process');
 const settings = require('./settings');
@@ -219,6 +219,7 @@ function applySettings(patch) {
   if (patch.updateCheck === true && before.updateCheck === false) updates.check();
   if (patch.aiUsage !== undefined && (next.aiUsage.enabled !== before.aiUsage?.enabled || JSON.stringify(next.aiUsage.providers) !== JSON.stringify(before.aiUsage?.providers))) aiUsage?.configure();
   if (patch.aiUsage !== undefined || patch.layout !== undefined || patch.hidden !== undefined) aiPanel?.refreshVisibility();
+  if (patch.hidden !== undefined) aiUsage?.setPaused('hidden', !!next.hidden);
   broadcast('settings', next);
   refreshTray();
   return next;
@@ -613,6 +614,7 @@ app.whenReady().then(() => {
   sensors.on('data', (data) => {
     lastSensors = { ...data, receivedAt: Date.now() };
     overlay.setFullscreen(data.fullscreen);
+    aiPanel?.setFullscreen(data.fullscreen);
     broadcast('sensors', lastSensors);
   });
   sensors.on('status', () => broadcast('state', state()));
@@ -641,6 +643,12 @@ app.whenReady().then(() => {
   aiUsage.on('update', data => broadcast('ai:usage', data));
   aiPanel.refreshVisibility();
   aiUsage.configure();
+  aiUsage.setPaused('hidden', !!settings.get().hidden);
+  // Sem ninguém olhando, as consultas das IAs param: tela bloqueada ou PC suspenso.
+  powerMonitor.on('lock-screen', () => aiUsage?.setPaused('lock', true));
+  powerMonitor.on('unlock-screen', () => aiUsage?.setPaused('lock', false));
+  powerMonitor.on('suspend', () => aiUsage?.setPaused('suspend', true));
+  powerMonitor.on('resume', () => aiUsage?.setPaused('suspend', false));
   toast = new Toast();
   recorder = new Recorder({
     toast,

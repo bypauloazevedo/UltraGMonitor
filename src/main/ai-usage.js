@@ -80,6 +80,17 @@ class AiUsage extends EventEmitter {
     this.stopped = false;
     this.configKey = '';
     this.queued = false;
+    this.paused = new Set();
+  }
+
+  // Pausa as consultas automáticas enquanto ninguém pode ver o resultado: tela bloqueada,
+  // PC em suspensão ou widget escondido. Ao voltar, faz uma consulta se a última já passou
+  // do intervalo mínimo, sem esperar o próximo ciclo de 2 minutos.
+  setPaused(reason, active) {
+    const before = this.paused.size;
+    if (active) this.paused.add(reason); else this.paused.delete(reason);
+    if (before && !this.paused.size) return this.refresh();
+    return Promise.resolve(this.last);
   }
 
   configure() {
@@ -101,6 +112,7 @@ class AiUsage extends EventEmitter {
   refresh(force = false) {
     if (this.stopped || !this.getSettings().aiUsage?.enabled) return Promise.resolve(this.last);
     if (this.pending) return this.pending;
+    if (!force && this.paused.size) return Promise.resolve(this.last);
     if (!force && this.lastAttempt && this.now() - this.lastAttempt < 30000) return Promise.resolve(this.last);
     this.lastAttempt = this.now();
     this.pending = (async () => {
@@ -116,7 +128,7 @@ class AiUsage extends EventEmitter {
             return { id, name: PROVIDERS[id], status: limits.length ? 'ready' : 'empty', limits, updatedAt: this.now() };
           } catch (error) {
             const fresh = before?.updatedAt && this.now() - before.updatedAt < 20 * 60000;
-            return { id, name: PROVIDERS[id], status: fresh && before.limits.length ? 'stale' : ['signin', 'install', 'open', 'unsupported', 'throttled', 'timeout'].includes(error.message) ? error.message : 'unavailable', limits: fresh ? before.limits : [], updatedAt: before?.updatedAt || null };
+            return { id, name: PROVIDERS[id], status: fresh && before.limits.length ? 'stale' : ['signin', 'expired', 'install', 'open', 'unsupported', 'throttled', 'timeout'].includes(error.message) ? error.message : 'unavailable', limits: fresh ? before.limits : [], updatedAt: before?.updatedAt || null };
           }
         }));
         if (!this.stopped) {

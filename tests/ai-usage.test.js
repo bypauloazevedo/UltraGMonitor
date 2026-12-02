@@ -124,3 +124,55 @@ test('Um provedor habilitado durante consulta pendente é consultado sem sumir d
   assert.ok(updates.every(ids => ids.includes('claude')));
   assert.deepEqual(reader.last.providers.map(provider => provider.status), ['ready', 'ready']);
 });
+
+test('Consultas automáticas pausam com a tela bloqueada e voltam com uma leitura nova', async t => {
+  const settings = { aiUsage: { enabled: true, providers: { codex: false, claude: true, antigravity: false } } };
+  let calls = 0;
+  let now = 1_000_000;
+  const reader = new AiUsage(() => settings, { readClaude: async () => { calls++; return { five_hour: { utilization: 10 } }; } }, () => now);
+  t.after(() => reader.stop());
+  await reader.refresh();
+  assert.equal(calls, 1);
+  await reader.setPaused('lock', true);
+  await reader.setPaused('hidden', true);
+  now += 300000;
+  await reader.refresh();
+  assert.equal(calls, 1, 'Com a tela bloqueada, o ciclo automático não pode consultar');
+  await reader.refresh(true);
+  assert.equal(calls, 2, 'Atualizar manualmente continua funcionando');
+  now += 300000;
+  await reader.setPaused('lock', false);
+  assert.equal(calls, 2, 'Ainda há outro motivo de pausa');
+  await reader.setPaused('hidden', false);
+  assert.equal(calls, 3, 'Ao voltar, a consulta precisa acontecer na hora');
+  await reader.setPaused('lock', true);
+  await reader.setPaused('lock', false);
+  assert.equal(calls, 3, 'Voltar logo depois respeita a pausa mínima de 30 segundos');
+});
+
+test('Sessão vencida do Claude tem estado próprio', async t => {
+  const settings = { aiUsage: { enabled: true, providers: { codex: false, claude: true, antigravity: false } } };
+  const reader = new AiUsage(() => settings, { readClaude: async () => { throw new Error('expired'); } });
+  t.after(() => reader.stop());
+  await reader.refresh();
+  assert.equal(reader.last.providers[0].status, 'expired');
+});
+
+test('Previsão de fim da cota só aparece quando acaba antes da renovação', () => {
+  const vm = require('node:vm');
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const root = {};
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../src/renderer/shared/ai-usage.js'), 'utf8'), { window: root });
+  const { forecast } = root.HudAiUsage;
+  const hour = 3600000;
+  const now = 1_800_000_000_000;
+  const session = { kind: 'session', resetsAt: now + 3 * hour };
+  assert.equal(forecast(session, 80, now), now + 0.5 * hour, '80% em 2 horas acaba em meia hora');
+  assert.equal(forecast(session, 30, now), null, 'No ritmo de 30% em 2 horas, a cota chega à renovação');
+  assert.equal(forecast({ kind: 'session', resetsAt: now + 4.9 * hour }, 50, now), null, 'Cedo demais na janela para projetar');
+  assert.equal(forecast({ kind: 'other', resetsAt: now + hour }, 90, now), null, 'Limite sem duração conhecida não recebe previsão');
+  assert.equal(forecast(session, 100, now), null);
+  assert.equal(forecast(session, null, now), null);
+  assert.equal(forecast({ kind: 'weekly', resetsAt: now + 2 * 24 * hour }, 90, now) < now + 2 * 24 * hour, true);
+});

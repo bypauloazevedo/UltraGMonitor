@@ -1,6 +1,14 @@
 const { BrowserWindow, screen } = require('electron');
 const paths = require('./paths');
 
+// Tempo com o mouse parado na borda antes de abrir a lateral recolhida. Evita abrir
+// sem querer ao usar a barra de rolagem de um app maximizado, que fica na mesma borda.
+const HOVER_INTENT_MS = 250;
+// Intervalo da checagem do mouse: mais espaçado com a lateral recolhida, que é o caso
+// comum durante o jogo, e rápido só enquanto ela está aberta.
+const POINTER_IDLE_MS = 100;
+const POINTER_ACTIVE_MS = 40;
+
 class AiPanel {
   constructor(settings, isRecording = () => false) {
     this.settings = settings;
@@ -26,6 +34,10 @@ class AiPanel {
     this.railCollapsed = true;
     this.hovered = new Set();
     this.hoverTimer = null;
+    this.hoverIntentSince = 0;
+    this.autoHidden = false;
+    this.pointerWatching = false;
+    this.now = () => Date.now();
     this.windowLateral = null;
     this.onDisplays = () => this.place();
     for (const event of ['display-added', 'display-removed', 'display-metrics-changed']) screen.on(event, this.onDisplays);
@@ -59,7 +71,7 @@ class AiPanel {
     };
     this.win.on('moved', save);
     this.win.on('resized', save);
-    this.win.on('closed', () => { clearTimeout(this.saveTimer); clearTimeout(this.closeTimer); clearTimeout(this.collapseTimer); clearInterval(this.hoverTimer); this.hoverTimer = null; this.hovered.clear(); this.railCollapsed = true; if (this.pendingBounds) this.settings.update({ [this.pendingKey]: this.pendingBounds }); this.pendingBounds = null; this.ready = false; this.placed = false; this.lastStyle = null; this.hasContent = false; this.contentHeight = 0; this.win = null; this.detailWin?.destroy(); });
+    this.win.on('closed', () => { clearTimeout(this.saveTimer); clearTimeout(this.closeTimer); clearTimeout(this.collapseTimer); clearTimeout(this.hoverTimer); this.hoverTimer = null; this.hoverIntentSince = 0; this.hovered.clear(); this.railCollapsed = true; if (this.pendingBounds) this.settings.update({ [this.pendingKey]: this.pendingBounds }); this.pendingBounds = null; this.ready = false; this.placed = false; this.lastStyle = null; this.hasContent = false; this.contentHeight = 0; this.win = null; this.detailWin?.destroy(); });
   }
 
   place(reset = false) {
@@ -141,10 +153,43 @@ class AiPanel {
     const width = this.railCollapsed ? 6 : rail.width;
     const activation = { ...rail, x: this.settings.get().aiUsage.edge === 'left' ? rail.x : rail.x + rail.width - width, width };
     const inside = rect => point.x >= rect.x && point.x < rect.x + rect.width && point.y >= rect.y && point.y < rect.y + rect.height;
-    const overRail = inside(activation);
+    let overRail = inside(activation);
+    if (overRail && this.railCollapsed && !this.hovered.size) {
+      const now = this.now();
+      if (!this.hoverIntentSince) this.hoverIntentSince = now;
+      if (now - this.hoverIntentSince < HOVER_INTENT_MS) overRail = false;
+    } else if (!overRail) this.hoverIntentSince = 0;
     const overDetail = !!this.detailWin?.isVisible() && inside(this.detailWin.getBounds());
     if (overRail !== this.hovered.has('rail')) this.setHovered(this.win.webContents, overRail);
     if (this.detailWin && overDetail !== this.hovered.has('detail')) this.setHovered(this.detailWin.webContents, overDetail);
+  }
+
+  pointerLoop() {
+    this.hoverTimer = null;
+    this.checkPointer();
+    if (!this.pointerWatching) return;
+    const fast = !this.railCollapsed || this.hoverIntentSince;
+    this.hoverTimer = setTimeout(() => this.pointerLoop(), fast ? POINTER_ACTIVE_MS : POINTER_IDLE_MS);
+    this.hoverTimer.unref?.();
+  }
+
+  // O sensor avisa quando o app em primeiro plano ocupa a tela inteira (jogo ou vídeo).
+  // A lateral sai de cena na tela onde isso acontece e volta quando o app sai da tela cheia.
+  setFullscreen(info) {
+    if (this.capturing) return;
+    let hide = false;
+    if (info && info.active && this.win && !this.win.isDestroyed() && this.settings.get().aiUsage?.mode === 'lateral') {
+      const point = screen.screenToDipPoint({ x: info.x, y: info.y });
+      hide = screen.getDisplayNearestPoint(point).id === screen.getDisplayMatching(this.win.getBounds()).id;
+    }
+    if (hide === this.autoHidden) return;
+    this.autoHidden = hide;
+    this.refreshVisibility();
+  }
+
+  // Indica se alguma janela das IAs está à vista. Sem nenhuma, as consultas podem pausar.
+  isShowing() {
+    return !!(this.win && !this.win.isDestroyed() && this.win.isVisible());
   }
 
   resizeContent(height, sender) {
@@ -164,18 +209,19 @@ class AiPanel {
   refreshVisibility() {
     if (this.separate()) this.create();
     if (!this.win || this.win.isDestroyed() || !this.ready) return;
-    const visible = this.separate() && this.hasContent && !this.settings.get().hidden;
     const config = this.settings.get().aiUsage;
+    const visible = this.separate() && this.hasContent && !this.settings.get().hidden && !(config.mode === 'lateral' && this.autoHidden);
     if (visible && (this.lastStyle !== (config.style || 'full') || this.lastMode !== config.mode || this.lastEdge !== config.edge)) this.place();
     if (visible && !this.win.isVisible()) this.win.showInactive();
     else if (!visible && this.win.isVisible()) this.win.hide();
     this.win.setSkipTaskbar(true);
     if (!visible || config.mode !== 'lateral') this.setExpanded({ open: false, immediate: true });
-    if (!visible) { clearTimeout(this.collapseTimer); this.hovered.clear(); this.railCollapsed = true; }
+    if (!visible) { clearTimeout(this.collapseTimer); this.hovered.clear(); this.hoverIntentSince = 0; if (!this.railCollapsed) { this.railCollapsed = true; if (config.mode === 'lateral') this.place(); } }
     if (visible && config.mode === 'lateral') {
-      if (!this.hoverTimer) { this.hoverTimer = setInterval(() => this.checkPointer(), 40); this.hoverTimer.unref?.(); }
+      this.pointerWatching = true;
+      if (!this.hoverTimer) this.pointerLoop();
       this.createDetails();
-    } else { clearInterval(this.hoverTimer); this.hoverTimer = null; }
+    } else { this.pointerWatching = false; clearTimeout(this.hoverTimer); this.hoverTimer = null; }
   }
 
   owns(sender) {
@@ -257,7 +303,8 @@ class AiPanel {
     clearTimeout(this.saveTimer);
     clearTimeout(this.closeTimer);
     clearTimeout(this.collapseTimer);
-    clearInterval(this.hoverTimer);
+    this.pointerWatching = false;
+    clearTimeout(this.hoverTimer);
     this.hoverTimer = null;
     if (this.pendingBounds) this.settings.update({ [this.pendingKey]: this.pendingBounds });
     this.pendingBounds = null;

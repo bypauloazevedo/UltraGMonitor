@@ -4,6 +4,11 @@ const os = require('os');
 const https = require('https');
 const { spawn, execFile } = require('child_process');
 
+// Versão informada ao app-server do Codex. Fora do Electron (testes), usa um valor neutro.
+function appVersion() {
+  try { return require('electron').app.getVersion(); } catch { return '0.0.0'; }
+}
+
 function request(url, headers, body) {
   return new Promise((resolve, reject) => {
     const local = url.startsWith('https://127.0.0.1:');
@@ -99,7 +104,7 @@ async function readCodex() {
         }
       }
     });
-    send({ id: 1, method: 'initialize', params: { clientInfo: { name: 'ultragmonitor', title: 'UltraGMonitor', version: '0.7.1' } } });
+    send({ id: 1, method: 'initialize', params: { clientInfo: { name: 'ultragmonitor', title: 'UltraGMonitor', version: appVersion() } } });
   });
 }
 
@@ -108,7 +113,11 @@ async function readClaude() {
   try { credentials = JSON.parse(await fs.promises.readFile(path.join(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude'), '.credentials.json'), 'utf8')); } catch { throw new Error('signin'); }
   const token = credentials.claudeAiOauth?.accessToken;
   if (typeof token !== 'string' || !token) throw new Error('signin');
-  return request('https://api.anthropic.com/api/oauth/usage', { Authorization: `Bearer ${token}`, 'anthropic-beta': 'oauth-2025-04-20', Accept: 'application/json', 'User-Agent': 'UltraGMonitor' });
+  // O token de acesso vence em poucas horas e só o Claude Code o renova. Com o arquivo
+  // presente, um token vencido ou recusado significa sessão a renovar, não conta desconectada.
+  const expiresAt = Number(credentials.claudeAiOauth?.expiresAt);
+  if (Number.isFinite(expiresAt) && expiresAt > 0 && expiresAt <= Date.now()) throw new Error('expired');
+  return request('https://api.anthropic.com/api/oauth/usage', { Authorization: `Bearer ${token}`, 'anthropic-beta': 'oauth-2025-04-20', Accept: 'application/json', 'User-Agent': 'UltraGMonitor' }).catch(error => { throw error.message === 'signin' ? new Error('expired') : error; });
 }
 
 function antigravityServer() {

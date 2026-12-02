@@ -13,7 +13,7 @@ function codexProvider({ logged = true, missing = false } = {}) {
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../src/main/ai-providers.js'), 'utf8'), {
     module, Buffer, setTimeout, clearTimeout,
     process: { platform: 'win32', env: { PATH: '' } },
-    require: name => name === 'fs' ? { statSync: file => { if (missing || file.replaceAll('\\', '/') !== `${location}/app/resources/codex.exe`) throw new Error('ausente'); return { isFile: () => true }; } } : name === 'os' ? { homedir: () => 'C:/usuario' } : name === 'child_process' ? {
+    require: name => name === 'fs' ? { statSync: file => { if (missing || file.replaceAll('\\', '/') !== `${location}/app/resources/codex.exe`) throw new Error('ausente'); return { isFile: () => true }; } } : name === 'path' ? path.win32 : name === 'os' ? { homedir: () => 'C:/usuario' } : name === 'child_process' ? {
       execFile: (exe, args, options, callback) => {
         calls.push({ exe, args: Array.from(args), options });
         setImmediate(() => callback(exe === 'powershell.exe' || logged ? null : new Error('signin'), JSON.stringify([location])));
@@ -67,7 +67,7 @@ function provider(response, error = null, stderr = '') {
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../src/main/ai-providers.js'), 'utf8'), {
     module, Buffer, setTimeout, clearTimeout,
     process: { platform: 'win32', env: Object.freeze({ LOCALAPPDATA: 'C:/usuario/AppData/Local', PATH: '' }) },
-    require: name => name === 'fs' ? { statSync: file => { if (!file.endsWith('agy.exe')) throw new Error('ausente'); return { isFile: () => true }; } } : name === 'os' ? { homedir: () => 'C:/usuario' } : name === 'child_process' ? {
+    require: name => name === 'fs' ? { statSync: file => { if (!file.endsWith('agy.exe')) throw new Error('ausente'); return { isFile: () => true }; } } : name === 'path' ? path.win32 : name === 'os' ? { homedir: () => 'C:/usuario' } : name === 'child_process' ? {
       execFile: (exe, args, options, callback) => { calls.push({ exe, args, options }); setImmediate(() => callback(error, typeof response === 'string' ? response : JSON.stringify(response), stderr)); },
     } : require(name),
   });
@@ -98,4 +98,41 @@ test('Antigravity identifica entrada, limite e timeout sem expor a mensagem priv
   for (const [message, error, expected] of [['authentication required: segredo', null, 'signin'], ['429 Too many requests: segredo', null, 'throttled'], ['segredo', { killed: true }, 'timeout'], ['segredo', { code: 1 }, 'unavailable']]) {
     await assert.rejects(provider({ status: 'ERROR', error: message }, error).read(), failure => failure.message === expected && !failure.message.includes('segredo'));
   }
+});
+
+function claudeProvider(credentials, statusCode = 200) {
+  const requests = [];
+  const module = { exports: {} };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../src/main/ai-providers.js'), 'utf8'), {
+    module, Buffer, setTimeout, clearTimeout,
+    process: { platform: 'win32', env: { PATH: '' } },
+    require: name => name === 'path' ? path.win32 : name === 'os' ? { homedir: () => 'C:/usuario' } : name === 'fs' ? { promises: { readFile: async () => { if (!credentials) throw new Error('ausente'); return JSON.stringify(credentials); } } } : name === 'https' ? {
+      request: (url, options, callback) => {
+        requests.push({ url, options });
+        const req = new EventEmitter();
+        req.setTimeout = () => {}; req.write = () => {}; req.destroy = () => {};
+        req.end = () => setImmediate(() => {
+          const res = new EventEmitter();
+          res.statusCode = statusCode;
+          callback(res);
+          res.emit('data', JSON.stringify({ five_hour: { utilization: 12 } }));
+          res.emit('end');
+          req.emit('close');
+        });
+        return req;
+      },
+    } : require(name),
+  });
+  return { read: module.exports.readClaude, requests };
+}
+
+test('Claude diferencia conta desconectada de sessão vencida', async () => {
+  await assert.rejects(claudeProvider(null).read(), /^Error: signin$/);
+  const expired = claudeProvider({ claudeAiOauth: { accessToken: 'segredo', expiresAt: Date.now() - 1000 } });
+  await assert.rejects(expired.read(), /^Error: expired$/);
+  assert.equal(expired.requests.length, 0, 'Um token vencido não pode ser enviado');
+  await assert.rejects(claudeProvider({ claudeAiOauth: { accessToken: 'segredo', expiresAt: Date.now() + 60000 } }, 401).read(), /^Error: expired$/);
+  const valid = claudeProvider({ claudeAiOauth: { accessToken: 'segredo', expiresAt: Date.now() + 60000 } });
+  assert.equal((await valid.read()).five_hour.utilization, 12);
+  assert.equal(valid.requests[0].options.headers.Authorization, 'Bearer segredo');
 });
