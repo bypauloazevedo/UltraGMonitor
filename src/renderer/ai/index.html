@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:" />
+    <title>UltraGMonitor · Uso das IAs</title>
+    <link rel="stylesheet" href="../shared/fonts.css" />
+    <link rel="stylesheet" href="../shared/base.css" />
+    <link rel="stylesheet" href="../shared/ai-usage.css" />
+    <link rel="stylesheet" href="ai.css" />
+  </head>
+  <body>
+    <div class="ai-window">
+      <aside id="ai-rail" hidden>
+        <div class="ai-rail-grip" title="Arraste para mover"><svg viewBox="0 0 24 12" aria-hidden="true"><path d="M7 4h10M7 8h10"/></svg></div>
+        <div class="ai-usage" id="ai-rail-content"></div>
+        <button type="button" class="ai-settings" id="ai-rail-settings" aria-label="Configurações"></button>
+      </aside>
+      <main class="ai-usage" id="ai-panel"><div class="ai-status">Consultando limites…</div></main>
+    </div>
+    <script src="../shared/i18n.js"></script>
+    <script src="../shared/theme.js"></script>
+    <script src="../shared/icons.js"></script>
+    <script src="../shared/ai-usage.js"></script>
+    <script src="ai.js"></script>
+  </body>
+</html>

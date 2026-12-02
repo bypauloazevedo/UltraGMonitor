@@ -12,6 +12,114 @@ const atomic = require('../src/main/atomic-json');
 const { RecordingFile } = require('../src/main/recording-file');
 const { HistoryFiles } = require('../src/main/history-files');
 
+test('Painel de IA só aparece pronto, salva seu próprio tamanho e mantém a Dock intacta', () => {
+  class Window extends EventEmitter {
+    constructor(options) { super(); this.options = options; this.bounds = { x: 0, y: 0, width: 340, height: 580 }; this.visible = false; }
+    setAlwaysOnTop() {}
+    setContentProtection(value) { this.protected = value; }
+    setMinimumSize(width, height) { this.minimum = { width, height }; }
+    setResizable(value) { this.resizable = value; }
+    setMaximumSize(width, height) { this.maximum = { width, height }; }
+    loadFile() {}
+    isDestroyed() { return false; }
+    isVisible() { return this.visible; }
+    getBounds() { return this.bounds; }
+    setBounds(bounds) { this.bounds = bounds; }
+    showInactive() { this.visible = true; }
+    hide() { this.visible = false; }
+    setSkipTaskbar(value) { this.skipped = value; }
+    setIgnoreMouseEvents(value) { this.ignoring = value; }
+  }
+  const display = { workArea: { x: 0, y: 0, width: 1920, height: 1040 } };
+  const screen = new EventEmitter();
+  screen.getPrimaryDisplay = () => display;
+  screen.getDisplayMatching = () => display;
+  const preferences = { layout: 'dock', hidden: false, position: { displayId: 2, offsetX: 20, offsetY: 30 }, dock: { displayId: 2, offsetX: 800 }, aiUsage: { enabled: true, mode: 'separate' } };
+  const original = JSON.stringify([preferences.position, preferences.dock, preferences.layout]);
+  const updates = [];
+  const settings = { get: () => preferences, update: patch => { updates.push(patch); Object.assign(preferences, patch); } };
+  const { AiPanel } = load('src/main/ai-panel.js', { electron: { BrowserWindow: Window, screen }, './paths': { preload: () => 'preload', page: () => 'ai', asset: () => 'icone' } });
+  const panel = new AiPanel(settings, () => true);
+  panel.refreshVisibility();
+  assert.equal(panel.win.options.focusable, true, 'Os controles precisam receber o clique que ativa a janela');
+  assert.equal(panel.win.options.transparent, false, 'A janela interativa redimensionável precisa usar um fundo opaco');
+  assert.equal(panel.win.visible, false, 'Uma janela em branco não deve aparecer antes do conteúdo');
+  panel.resizeContent(240);
+  panel.win.emit('ready-to-show');
+  assert.equal(panel.win.visible, true);
+  assert.equal(panel.win.skipped, true);
+  assert.equal(panel.win.protected, true, 'O painel criado durante a gravação precisa nascer protegido');
+  assert.equal(panel.win.bounds.height, 240, 'A altura precisa acompanhar as cotas exibidas');
+  panel.win.bounds = { x: 1400, y: 200, width: 400, height: 650 };
+  panel.win.emit('moved');
+  panel.setCapturing(true);
+  assert.equal(panel.win.visible, true);
+  assert.equal(panel.win.ignoring, true);
+  panel.setCapturing(false);
+  assert.equal(panel.win.ignoring, false);
+  panel.stop();
+  assert.deepEqual(preferences.aiUsageBounds, { x: 1400, y: 200, width: 400, height: 650 });
+  assert.equal(JSON.stringify([preferences.position, preferences.dock, preferences.layout]), original);
+  assert.ok(updates.every(patch => Object.keys(patch).every(key => key === 'aiUsageBounds')));
+  preferences.aiUsage.style = 'mini';
+  panel.resizeContent(120);
+  assert.equal(panel.win.bounds.width, 220);
+  assert.equal(panel.win.bounds.height, 120);
+  panel.resizeContent(0);
+  assert.equal(panel.win.visible, false, 'Sem uma conta com cotas, o painel precisa desaparecer');
+});
+
+test('Engrenagem das IAs pede a aba certa depois das configurações prontas e ao reabrir a janela', async () => {
+  class Window extends EventEmitter {
+    constructor() { super(); this.sent = []; this.visible = false; this.minimized = false; this.webContents = { send: (...args) => this.sent.push(args) }; }
+    loadFile() { return new Promise(resolve => { this.loaded = resolve; }); }
+    isDestroyed() { return false; }
+    isMinimized() { return this.minimized; }
+    isVisible() { return this.visible; }
+    restore() { this.minimized = false; this.restored = true; }
+    show() { this.visible = true; }
+    focus() { this.focused = true; }
+  }
+  const source = fs.readFileSync(path.join(__dirname, '../src/main/main.js'), 'utf8');
+  const body = source.slice(source.indexOf('function openSettings(tab)'), source.indexOf('function savedSettingsBounds()'));
+  const api = new Function('BrowserWindow', 'paths', 'settings', 't', 'titleBarColors', 'savedSettingsBounds', 'setTimeout', 'clearTimeout', `let settingsWin=null;const capture=null;${body};return {open:openSettings,window:()=>settingsWin}`)(Window, { page: () => 'settings', preload: () => 'preload', asset: () => 'icon' }, {}, value => value, () => ({}), () => null, () => 1, () => {});
+  api.open();
+  const win = api.window();
+  api.open('ias');
+  win.emit('settings:ready');
+  assert.equal(win.visible, false);
+  assert.deepEqual(win.sent, []);
+  win.loaded();
+  await Promise.resolve();
+  assert.equal(win.visible, true);
+  assert.deepEqual(win.sent, [['settings:tab', 'ias']]);
+  win.minimized = true;
+  api.open('ias');
+  assert.equal(api.window(), win);
+  assert.equal(win.restored, true);
+  assert.equal(win.sent.length, 2);
+  api.open('qualquer-outra-aba');
+  assert.equal(win.sent.length, 2);
+});
+
+test('Outros limites recebe cliques com o widget travado e recupera depois da captura', () => {
+  const { Overlay } = load('src/main/overlay.js', { electron: { BrowserWindow: {}, screen: { getCursorScreenPoint: () => ({ x: 120, y: 210 }) } } });
+  const overlay = new Overlay({ get: () => ({ locked: true }) }, {});
+  overlay.win = { isDestroyed: () => false, isVisible: () => true, getBounds: () => ({ x: 0, y: 0, width: 300, height: 500 }) };
+  overlay.aiRects = [{ x: 100, y: 200, width: 120, height: 24 }];
+  overlay.setHandle = () => {};
+  overlay.setPeek = () => {};
+  overlay.refreshVisibility = () => {};
+  overlay.setIgnore = value => { overlay.ignoring = value; };
+  overlay.tickPointer();
+  assert.equal(overlay.ignoring, false);
+  overlay.setCapturing(true);
+  assert.equal(overlay.ignoring, true);
+  overlay.setCapturing(false);
+  overlay.tickPointer();
+  assert.equal(overlay.ignoring, false);
+});
+
 function temporary(t) {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'ultragmonitor-teste-'));
   assert.equal(path.dirname(path.resolve(folder)), path.resolve(os.tmpdir()));
@@ -502,7 +610,7 @@ test('Widget preserva o foco de outra janela do app ao mudar a interação, sem 
   let focused = config;
   const { Overlay } = load('src/main/overlay.js', { electron: { BrowserWindow: { getFocusedWindow: () => focused } } });
   const overlay = new Overlay({ get: () => ({}) }, {});
-  overlay.win = { isDestroyed: () => false, setFocusable: () => { focused = null; }, setIgnoreMouseEvents() {} };
+  overlay.win = { isDestroyed: () => false, setFocusable: () => { focused = null; }, setSkipTaskbar() {}, setIgnoreMouseEvents() {} };
   overlay.setIgnore(true);
   assert.equal(focused, config);
   assert.equal(restored, 1);
@@ -510,6 +618,26 @@ test('Widget preserva o foco de outra janela do app ao mudar a interação, sem 
   overlay.setIgnore(false);
   assert.equal(focused, null);
   assert.equal(restored, 1);
+});
+
+test('Liberar cliques no widget não cria um botão na barra de tarefas', () => {
+  const { Overlay } = load('src/main/overlay.js', { electron: {} });
+  const overlay = new Overlay({ get: () => ({}) }, {});
+  let taskbar = false;
+  let focusable = false;
+  overlay.win = {
+    isDestroyed: () => false,
+    setFocusable: value => { focusable = value; taskbar = value; },
+    setSkipTaskbar: skip => { taskbar = !skip; },
+    setIgnoreMouseEvents() {},
+  };
+  for (let i = 0; i < 4; i++) {
+    overlay.setIgnore(true);
+    assert.equal(taskbar, false);
+    overlay.setIgnore(false);
+    assert.equal(focusable, true);
+    assert.equal(taskbar, false);
+  }
 });
 
 test('Falha da captura preserva o foco das configurações sem ativar o app sobre o jogo', () => {
@@ -673,7 +801,7 @@ test('Captura mantém o painel visível sem disputar os cliques e a posição da
   const overlay = new Overlay({ get: () => values }, {});
   const calls = [];
   let visible = true;
-  overlay.win = { isDestroyed: () => false, isVisible: () => visible, setFocusable() {}, setIgnoreMouseEvents: (ignore) => calls.push(ignore), setAlwaysOnTop: () => calls.push('top'), moveTop: () => calls.push('move'), hide: () => { visible = false; }, showInactive: () => { visible = true; } };
+  overlay.win = { isDestroyed: () => false, isVisible: () => visible, setFocusable() {}, setSkipTaskbar() {}, setIgnoreMouseEvents: (ignore) => calls.push(ignore), setAlwaysOnTop: () => calls.push('top'), moveTop: () => calls.push('move'), hide: () => { visible = false; }, showInactive: () => { visible = true; } };
   overlay.setCapturing(true);
   overlay.keepOnTop();
   overlay.setFullscreen({ active: true });
@@ -699,6 +827,7 @@ test('Menu aberto recupera a interação depois da captura sem receber foco auto
     isDestroyed: () => false,
     isVisible: () => true,
     setFocusable: (value) => { focusable = value; },
+    setSkipTaskbar() {},
     setIgnoreMouseEvents: (value) => { ignoring = value; },
     setAlwaysOnTop() {},
   };
@@ -735,6 +864,7 @@ test('Setinha de abrir o menu recupera cliques após cancelar capturas repetidas
     isVisible: () => true,
     getBounds: () => ({ x: 0, y: 0, width: 224, height: 300 }),
     setFocusable: (value) => { focusable = value; },
+    setSkipTaskbar() {},
     setIgnoreMouseEvents: (value) => { ignoring = value; },
     setAlwaysOnTop() {},
     webContents: { send() {} },

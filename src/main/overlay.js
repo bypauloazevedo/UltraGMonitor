@@ -62,6 +62,7 @@ class Overlay {
       alwaysOnTop: true,
       show: false,
       title: 'UltraGMonitor',
+      icon: paths.asset('icon.png'),
       webPreferences: {
         preload: paths.preload(),
         backgroundThrottling: false,
@@ -125,7 +126,8 @@ class Overlay {
   }
 
   dockInfo(extra) {
-    return { height: dockArea(this.dockDisplay()).height, ...extra };
+    const display = this.isDock() ? this.dockDisplay() : this.findDisplay(this.settings.get().position?.displayId);
+    return { height: dockArea(this.dockDisplay()).height, workAreaHeight: display.workArea.height, ...extra };
   }
 
   sendDock(extra) {
@@ -202,7 +204,7 @@ class Overlay {
     }
     this.settings.update({ position: this.positionFrom(bounds) });
     if (wasDock) this.onLayout({ layout: this.settings.get().layoutBeforeDock || 'card' });
-    else this.place();
+    else { this.place(); if (this.settings.get().aiUsage?.enabled) this.sendDock(); }
   }
 
   moveToDisplay(displayId) {
@@ -233,6 +235,7 @@ class Overlay {
     this.ignoring = ignore;
     const focused = BrowserWindow?.getFocusedWindow?.();
     this.win.setFocusable(!ignore);
+    this.win.setSkipTaskbar(true);
     this.win.setIgnoreMouseEvents(ignore);
     if (focused && focused !== this.win && !focused.isDestroyed()) {
       focused.focus();
@@ -325,7 +328,8 @@ class Overlay {
     this.setHandle(show);
     const local = { x: cursor.x - bounds.x, y: cursor.y - bounds.y };
     const overHandle = show && this.handleRect && contains(this.handleRect, local, 4);
-    this.setIgnore(!overHandle);
+    const overAi = (this.aiRects || []).some(rect => contains(rect, local, 2));
+    this.setIgnore(!overHandle && !overAi);
     if (s.hoverFade && inside && !overHandle) {
       if (!this.hoverSince) this.hoverSince = now;
       if (now - this.hoverSince >= PEEK_DELAY) this.setPeek(true);

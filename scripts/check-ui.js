@@ -5,7 +5,7 @@ const env = { ...process.env };
 delete env.ELECTRON_RUN_AS_NODE;
 const inCi = process.env.CI === 'true';
 const visible = inCi || process.argv.includes('--com-janelas');
-const files = ['ui.cjs', 'recording.cjs', 'ocr.cjs', 'compact.cjs', 'capture-multimonitor.cjs', 'preview-stability.cjs'];
+const files = ['ui.cjs', 'recording.cjs', 'ocr.cjs', 'compact.cjs', 'capture-multimonitor.cjs', 'preview-stability.cjs', 'ai-usage.cjs', 'ai-panel.cjs'];
 if (visible) files.push('settings-startup.cjs', 'capture-lifecycle.cjs');
 for (const file of files) {
   const args = process.platform === 'linux' && inCi ? ['--no-sandbox'] : [];

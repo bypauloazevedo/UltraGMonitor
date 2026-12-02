@@ -1,0 +1,5 @@
+{
+  "codex.png": { "origem": "OpenAI.Codex 26.1120.6357.0, Microsoft Store, Assets/Square44x44Logo.targetsize-40_altform-unplated.png", "uso": "Identificar o serviço Codex" },
+  "claude.png": { "origem": "Claude 4.4212.0.0, Microsoft Store, Assets/Square44x44Logo.targetsize-40_altform-unplated.png", "uso": "Identificar o serviço Claude" },
+  "antigravity.png": { "origem": "PNG original icon.png do pacote resources/app.asar do Antigravity instalado", "uso": "Identificar o serviço Antigravity" }
+}

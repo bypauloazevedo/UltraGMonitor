@@ -36,8 +36,8 @@ app.whenReady().then(async () => {
       assert.ok(win && win.isVisible(), 'As configurações precisam aparecer na primeira abertura');
       assert.equal(win.webContents.isLoading(), false);
       const content = await win.webContents.executeJavaScript('({abas:document.querySelectorAll("#tabs button").length,icones:document.querySelectorAll("#tabs button svg").length,conteudo:document.querySelector("main").innerText.length,estado:document.readyState})');
-      assert.equal(content.abas, 5);
-      assert.equal(content.icones, 5);
+      assert.equal(content.abas, 6);
+      assert.equal(content.icones, 6);
       assert.ok(content.conteudo > 50);
       assert.equal(content.estado, 'complete');
       win.minimize();

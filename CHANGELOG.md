@@ -2,6 +2,35 @@
 
 ## Em desenvolvimento
 
+- Lateral das IAs só abre com o mouse parado na borda por cerca de 0,25 s, sem abrir ao usar a barra de rolagem de uma janela maximizada. Com a lateral recolhida, a checagem do mouse fica mais espaçada (100 ms em vez de 40 ms).
+- Lateral das IAs sai de cena quando um jogo ou vídeo ocupa a tela inteira no mesmo monitor e volta recolhida ao sair da tela cheia.
+- Consultas automáticas das IAs pausam com a tela bloqueada, o PC em suspensão ou o widget escondido, e fazem uma leitura nova ao voltar.
+- Sessão vencida do Claude Code aparece como "Sessão vencida · abra o Claude Code para renovar", sem enviar o token vencido e sem parecer conta desconectada.
+- Botão Consumido/Disponível alterna com um clique simples. O segundo clique de um duplo clique é ignorado.
+- Previsão de fim da cota: quando o ritmo atual esgota a cota de 5 horas ou semanal antes da renovação, aparece "Neste ritmo, acaba às…".
+- O Codex recebe a versão real do app, e os testes de leitura do Codex e da lateral passam também no Linux.
+- O card de detalhes das IAs fecha ao retirar o mouse, inclusive após clicar nos controles. A lateral recolhida mostra uma faixa de 4 pixels na cor de destaque.
+- Corrigida a abertura do card de consumo ao passar o mouse sobre uma IA na lateral. O card informa sua altura mesmo enquanto está escondido e reaparece ao voltar com o mouse.
+- No modo Lateral, os detalhes mostram o nome e o logo da IA no topo, a cota do período e o tempo até a renovação. Quando uma consulta falha, um relógio no logo indica a leitura salva e os detalhes mostram o horário da última consulta bem-sucedida.
+- Nos modos Mini e Lateral, o número e o símbolo de porcentagem ficam centralizados em um anel mais fino. Valores como 100% e 39,5% usam dígitos mais compactos para deixar espaço entre o texto e o anel.
+- Corrigida a sobra preta da barra recolhida: a janela lateral agora tem fundo transparente e faixa na cor de destaque. A detecção do cursor funciona pelo app mesmo com outra janela em foco; abertura imediata, detalhes alinhados ao topo da barra e sem tooltip duplicado sobre o conteúdo.
+- Barra lateral das IAs recolhe quando o mouse sai e reaparece ao passar sobre a borda. Entrar nos detalhes cancela o recolhimento; navegação pelo teclado mantém os controles acessíveis. Logos originais dos aplicativos substituem as siglas.
+- Corrigida a descoberta do Codex instalado pela Microsoft Store, usando o registro do pacote em vez de listar a pasta protegida WindowsApps. O caminho é renovado quando a instalação muda. Entrar aproveita uma sessão já conectada e mostra progresso e falha nas configurações.
+- Corrigido o percentual decimal do Mini para valores como 39,5% e 99,9% caberem dentro dos círculos, preservando a precisão e os alertas.
+- Modo Lateral para as cotas, com borda esquerda ou direita, posição própria e círculos separados por período. Passar o mouse sobre uma IA abre seus detalhes ao lado sem tomar foco; sair recolhe após uma pequena espera. Clique ou Enter permite navegar pelos detalhes com teclado, e Escape recolhe quando o painel recebe o teclado. A barra e os detalhes usam janelas do tamanho do conteúdo, sem uma área invisível bloqueando os outros aplicativos.
+- Painel separado das IAs reúne título, botão Consumido/Disponível e engrenagem na mesma linha. Removidos o nome do programa e o rodapé com Atualizar e horário da leitura; consulta automática e atualização manual nas configurações continuam disponíveis.
+- Alertas das cotas deixam a porcentagem em negrito e mudam o fundo da barra ou do círculo para amarelo acima de 80% consumido e vermelho acima de 90%, mantendo o preenchimento na cor do serviço. Valem nos três estilos e no modo Disponível, sem alertas em leituras ausentes ou vencidas.
+- Botão Consumido/Disponível no topo das cotas alterna com duplo clique, mantém a escolha salva e acompanha as configurações nos três estilos. Clique simples do mouse mantém o modo; Enter e Espaço permitem alternar pelo teclado.
+- Cotas das IAs têm cores por serviço: Codex verde, Claude laranja e Gemini azul, incluindo rótulos e círculos do Mini. O grupo compartilhado Claude/GPT do Antigravity fica laranja, sem dividir sua cota. Porcentagens continuam sinalizando consumo alto.
+- Barras das IAs ficam uma embaixo da outra por padrão, com opção Lado a lado nas configurações. Nome e grupo usam a largura do painel nos estilos Completo e Compacto. O painel separado recebe cliques, a engrenagem abre direto Uso das IAs e Ver outros limites expande as cotas. Configurações informam o intervalo automático de 2 minutos e a pausa mínima de 30 segundos entre consultas manuais.
+- Uso das IAs tem aba própria nas configurações, com painel separado ou integrado ao Card e ao Compacto. O painel separado mantém posição própria, permite ajustar a largura e adapta a altura às cotas visíveis, preservando o estilo e a posição do monitoramento, incluindo a Dock.
+- Estilos Completo, Compacto e Mini para as cotas. Mini mostra gráficos circulares separados de 5 horas e semanal, com percentuais. A escolha entre Consumido (padrão) e Disponível (100 menos o percentual usado) vale para os três estilos.
+- Limites de 5 horas e semanal ficam sempre visíveis quando informados pelo serviço; Ver outros limites abre a visão completa, incluindo cotas específicas de modelos, sem somar percentuais. Leituras ausentes e vencidas não são mostradas como consumo zero.
+- Serviços sem conta ou leitura de cotas ficam ocultos no painel; estado da conexão e login continuam na aba Uso das IAs. Sem nenhuma cota válida, a janela de IA fica escondida.
+- Seção integrada das IAs tem rolagem dentro da área disponível do Card e do Compacto, para alcançar as cotas mesmo num widget pequeno.
+- Consulta das sessões locais do Codex e Claude Code. Antigravity usa o CLI oficial agy para ler as cotas reais de Gemini e dos outros grupos, com janelas de 5 horas e semanal separadas e sem enviar mensagens para modelos. A leitura foi validada no Windows com a sessão já conectada do aplicativo. O servidor local continua como alternativa para versões antigas quando o CLI não está instalado. As configurações mostram o estado de cada conexão, sem guardar credenciais no UltraGMonitor.
+- Widget mantém o ícone oficial e não cria um botão extra na barra de tarefas ao liberar cliques, abrir o menu rápido ou voltar da captura, inclusive na versão de teste.
+
 ## 0.7.1 — 2026-11-28
 
 ### Correções
